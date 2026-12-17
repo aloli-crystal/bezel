@@ -41,6 +41,10 @@ module Bezel
   class VaultError < Error
   end
 
+  # Fournisseur DNS inconnu, ou erreur de son API.
+  class ProviderError < Error
+  end
+
   # Preuve d'un défi impossible à publier ou à retirer.
   class SolverError < Error
   end

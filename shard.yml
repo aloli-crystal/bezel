@@ -1,5 +1,5 @@
 name: bezel
-version: 0.1.5
+version: 0.1.6
 
 description: |
   ACME client for FreeBSD, written in Crystal, replacing acme.sh.

@@ -17,6 +17,25 @@ private def abort_with(message : String, hint : Object) : NoReturn
   exit 1
 end
 
+private def print_providers : Nil
+  providers = Bezel::Provider.all
+  puts Messages.t("cli.providers.none") if providers.empty?
+  providers.each do |provider|
+    puts Messages.t("cli.providers.entry", name: provider.name, title: provider.display_name)
+    provider.credentials.each do |credential|
+      status = if default = credential.default
+                 Messages.t("cli.providers.default", value: default)
+               elsif credential.optional
+                 Messages.t("cli.providers.optional")
+               else
+                 Messages.t("cli.providers.required")
+               end
+      puts Messages.t("cli.providers.variable", variable: credential.env, status: status, help: credential.help.call)
+    end
+    provider.help_url.try { |url| puts Messages.t("cli.providers.help_url", url: url) }
+  end
+end
+
 config_path = Bezel::Config::DEFAULT_PATH
 state_dir = Bezel::Store::DEFAULT_STATE_DIR
 
@@ -43,7 +62,7 @@ parser.unknown_args { |args| positional = args }
 parser.parse(ARGV)
 
 command = positional.shift?
-if command.in?("check", "c", "sample", "s") && (extra = positional.first?)
+if command.in?("check", "c", "providers", "p", "sample", "s") && (extra = positional.first?)
   abort_with(Messages.t("cli.unexpected_argument", argument: extra), parser)
 end
 
@@ -53,14 +72,16 @@ begin
     abort_with(Messages.t("cli.missing_command"), parser)
   when "help"
     case topic = positional.first?.presence
-    when nil           then puts parser
-    when "check", "c"  then puts Messages.t("cli.help.check")
-    when "sample", "s" then puts Messages.t("cli.help.sample")
+    when nil              then puts parser
+    when "check", "c"     then puts Messages.t("cli.help.check")
+    when "providers", "p" then puts Messages.t("cli.help.providers")
+    when "sample", "s"    then puts Messages.t("cli.help.sample")
     else
-      abort_with(Messages.t("cli.no_help_topic", topic: topic, known: {"check", "sample"}.join(", ")), Messages.t("cli.help_hint"))
+      abort_with(Messages.t("cli.no_help_topic", topic: topic, known: {"check", "providers", "sample"}.join(", ")), Messages.t("cli.help_hint"))
     end
   when "check", "c"
     config = Bezel::Config.load(config_path)
+    Bezel::Provider.check(config)
     puts Messages.t("cli.check.ok", path: config_path, count: config.certificates.size)
     store = Bezel::Store.new(state_dir)
     if store.exists?
@@ -69,6 +90,8 @@ begin
     else
       puts Messages.t("cli.check.no_store", path: store.root)
     end
+  when "providers", "p"
+    print_providers
   when "sample", "s"
     print Bezel::Config::SAMPLE
   else

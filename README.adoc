@@ -9,8 +9,8 @@ WARNING: Bezel is under construction and cannot issue certificates yet.
 
 == Status
 
-What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, the credential vault, and the HTTP-01 solvers (webroot and standalone), which the command line does not use yet.
-The `bezel` command can print a configuration example and check your configuration.
+What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, the credential vault, the HTTP-01 solvers (webroot and standalone) and the groundwork for DNS providers, which the command line does not use yet.
+The `bezel` command can print a configuration example, check your configuration and list the DNS providers.
 
 What is planned, in order:
 
@@ -48,6 +48,7 @@ bezel help
 bezel --version
 bezel sample > bezel.toml
 bezel check --config bezel.toml
+bezel providers
 ----
 
 `-h` and `--help` are equivalent to `help`, and `-v` to `--version`.
@@ -110,6 +111,7 @@ A file with a missing message is ignored, and Bezel stays in English.
 * `ARCHITECTURE.adoc`: code organisation (in French)
 * `SECURITY.adoc`: security policy
 * `docs/bezel-plan-de-portage.adoc`: porting plan (in French)
+* `docs/ajouter-un-fournisseur.adoc`: writing a DNS provider (in French)
 * `docs/contrats.adoc`: interfaces shared between work packages (in French)
 * `CHANGELOG.adoc`: version history
 

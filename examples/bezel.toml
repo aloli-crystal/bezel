@@ -71,7 +71,7 @@ accept_terms = false
 #stop_command = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "onestop"]
 #start_command = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "onestart"]
 
-# dns : fournisseur intégré. zones liste les zones que Bezel peut modifier
+# dns : fournisseur intégré (liste : `bezel providers`). zones liste les zones que Bezel peut modifier
 # chez lui. propagation_seconds est l'attente avant la validation.
 #[solvers.gandi]
 #type = "dns"

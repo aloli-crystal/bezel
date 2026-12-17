@@ -10,8 +10,8 @@ WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, le coffre des identifiants, et les solveurs HTTP-01 (webroot et standalone), que la ligne de commande n'utilise pas encore.
-La commande `bezel` sait afficher un exemple de configuration et vérifier la vôtre.
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, le coffre des identifiants, les solveurs HTTP-01 (webroot et standalone) et le socle des fournisseurs DNS, que la ligne de commande n'utilise pas encore.
+La commande `bezel` sait afficher un exemple de configuration, vérifier la vôtre et lister les fournisseurs DNS.
 
 Ce qui est prévu, dans l'ordre :
 
@@ -49,6 +49,7 @@ bezel help
 bezel --version
 bezel sample > bezel.toml
 bezel check --config bezel.toml
+bezel providers
 ----
 
 `-h` et `--help` équivalent à `help`, et `-v` à `--version`.
@@ -111,6 +112,7 @@ Un fichier auquel il manque un message est ignoré, et Bezel reste en anglais.
 * `ARCHITECTURE.adoc` : organisation du code
 * `SECURITY.adoc` : politique de sécurité (en anglais)
 * `docs/bezel-plan-de-portage.adoc` : plan de portage
+* `docs/ajouter-un-fournisseur.adoc` : écrire un fournisseur DNS
 * `docs/contrats.adoc` : interfaces partagées entre les lots
 * `CHANGELOG.fr.adoc` : historique des versions
 

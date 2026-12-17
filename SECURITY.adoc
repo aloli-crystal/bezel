@@ -16,6 +16,7 @@ This document will be completed as each part is implemented, and by the hardenin
 
 == Credentials
 
+* Text returned by a provider API is shown without the credentials Bezel has read. An encoded form of a credential would not be recognised.
 * Credentials are read from a vault encrypted with `age`, opened only when needed. They never appear in command arguments, messages or logs.
 * The server identity must belong to the user running Bezel, with permissions 0600 or stricter.
 * The vault protects credentials at rest (backups, copies). It does not protect against someone who controls the account running Bezel, or root.

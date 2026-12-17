@@ -8,6 +8,26 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.6 — 2026-12-17
+
+Lot L8c : fournisseurs DNS.
+
+=== Ajouté
+
+* `Bezel::Provider` : base, macros (`provider`, `api_error`, `client`,
+  `credential`, `help_url`), capacité `Dns` et registre. Un fournisseur
+  est un seul fichier ; incomplet, il ne compile pas.
+* `Bezel::Solvers::DnsProvider` : preuve DNS-01 par un fournisseur
+  intégré, sans toucher aux autres valeurs du même nom.
+* `bezel providers` (`p`) : fournisseurs connus et variables attendues.
+* `docs/ajouter-un-fournisseur.adoc`.
+
+=== Modifié
+
+* `bezel check` refuse un fournisseur DNS inconnu.
+
+Aucun fournisseur n'est encore intégré : ce sera le lot L9.
+
 == v0.1.5 — 2026-12-17
 
 Lot L6b : coffre des identifiants.

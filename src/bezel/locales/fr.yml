@@ -44,6 +44,12 @@ cli:
 
       Vérifie la configuration et l'état enregistré, sans rien modifier.
       Forme courte : bezel c
+    providers: |-
+      Usage : bezel providers
+
+      Liste les fournisseurs DNS intégrés et les variables qu'ils lisent
+      dans le coffre.
+      Forme courte : bezel p
     sample: |-
       Usage : bezel sample
 
@@ -59,6 +65,14 @@ cli:
     help: "Affiche cette aide"
     state_dir: "Répertoire d'état (défaut : %{path})"
     version: "Affiche la version"
+  providers:
+    default: "défaut : %{value}"
+    entry: "%{name} : %{title}"
+    help_url: "    Où les créer : %{url}"
+    none: "Aucun fournisseur DNS n'est intégré à cette version. Un solveur de type dns-hook fonctionne avec vos propres scripts."
+    optional: "facultatif"
+    required: "obligatoire"
+    variable: "    %{variable} (%{status}) : %{help}"
   system_error: "%{path} : %{reason}"
   unexpected_argument: "Erreur : argument inattendu « %{argument} »"
   unknown_command: "Erreur : sous-commande inconnue « %{command} »"
@@ -68,6 +82,7 @@ cli:
 
     Sous-commandes :
         check, c                         Vérifie la configuration et l'état
+        providers, p                     Liste les fournisseurs DNS intégrés
         sample, s                        Affiche un exemple de configuration
         help [SOUS-COMMANDE]             Affiche l'aide
 
@@ -112,9 +127,15 @@ config:
   unsupported_version: "version : seule la version %{supported} du schéma est prise en charge"
   wildcard_without_dns: "%{path} : « %{domain} » demande un solveur de type dns ou dns-hook"
   world_writable: "%{path} : fichier modifiable par tous, alors que ses commandes sont exécutées ; retirez ce droit (chmod o-w)"
+provider:
+  api_error: "%{provider} : erreur de l'API (%{detail})"
+  unknown: "%{path} : fournisseur DNS inconnu « %{provider} » (connus : %{known})"
+  without_dns: "%{provider} : ce fournisseur ne gère pas le DNS"
 solver:
   cleanup_failed: "Le nettoyage d'une preuve a échoué (%{reason})"
+  invalid_domain: "Nom de domaine invalide dans un défi : « %{domain} »"
   invalid_token: "L'autorité a envoyé un jeton de défi invalide"
+  outside_zones: "« %{domain} » n'est dans aucune des zones du solveur « %{solver} »"
   port_unavailable: "%{address}, port %{port} : écoute impossible (%{reason})"
   service_down: "SERVICE ARRÊTÉ : Bezel n'a pas réussi à le relancer après la validation. Relancez-le vous-même : %{command}"
   symlink: "%{path} : lien symbolique refusé"

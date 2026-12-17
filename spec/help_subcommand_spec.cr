@@ -62,11 +62,11 @@ describe "bezel (ligne de commande)" do
     end
   end
 
-  %w[check c sample s].each do |topic|
+  {"check" => "check", "c" => "check", "providers" => "providers", "p" => "providers", "sample" => "sample", "s" => "sample"}.each do |topic, command|
     it "`help #{topic}` décrit la sous-commande" do
       code, out_text, _ = run_cli(["help", topic])
       code.should eq(0)
-      out_text.should contain("Usage : bezel #{topic.starts_with?('c') ? "check" : "sample"}")
+      out_text.should contain("Usage : bezel #{command}")
     end
   end
 

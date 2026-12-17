@@ -40,6 +40,7 @@ module Bezel
     # pas levées, pour ne pas faire perdre un certificat obtenu ; l'appelant
     # doit tout de même terminer par un code d'erreur s'il y en a.
     def solve(challenges : Array(Challenge), &) : Array(Error)
+      prepare
       failures = [] of Error
       attempted = [] of Challenge
       # Une étape en cours se termine avant que le nettoyage ne commence :
@@ -67,6 +68,11 @@ module Bezel
         yield
       end
       failures
+    end
+
+    # Vérifie ce qui peut l'être avant de rien modifier. Une erreur levée ici
+    # n'est suivie d'aucun nettoyage.
+    protected def prepare : Nil
     end
 
     # Attend que les preuves publiées soient visibles de l'autorité.

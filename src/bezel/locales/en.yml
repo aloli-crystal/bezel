@@ -40,6 +40,12 @@ cli:
 
       Checks the configuration and the stored state, without changing anything.
       Short form: bezel c
+    providers: |-
+      Usage: bezel providers
+
+      Lists the built-in DNS providers and the variables they read from the
+      vault.
+      Short form: bezel p
     sample: |-
       Usage: bezel sample
 
@@ -55,6 +61,14 @@ cli:
     help: "Show this help"
     state_dir: "State directory (default: %{path})"
     version: "Show the version"
+  providers:
+    default: "default: %{value}"
+    entry: "%{name}: %{title}"
+    help_url: "    Where to create them: %{url}"
+    none: "No DNS provider is built into this version. A solver of type dns-hook works with your own scripts."
+    optional: "optional"
+    required: "required"
+    variable: "    %{variable} (%{status}): %{help}"
   system_error: "%{path}: %{reason}"
   unexpected_argument: "Error: unexpected argument \"%{argument}\""
   unknown_command: "Error: unknown subcommand \"%{command}\""
@@ -64,6 +78,7 @@ cli:
 
     Subcommands:
         check, c                         Check the configuration and the state
+        providers, p                     List the built-in DNS providers
         sample, s                        Print a configuration example
         help [SUBCOMMAND]                Show the help
 
@@ -108,9 +123,15 @@ config:
   unsupported_version: "version: only version %{supported} of the schema is supported"
   wildcard_without_dns: "%{path}: \"%{domain}\" needs a solver of type dns or dns-hook"
   world_writable: "%{path}: anyone can modify this file, whose commands are executed; remove that permission (chmod o-w)"
+provider:
+  api_error: "%{provider}: API error (%{detail})"
+  unknown: "%{path}: unknown DNS provider \"%{provider}\" (known: %{known})"
+  without_dns: "%{provider}: this provider does not manage DNS"
 solver:
   cleanup_failed: "Cleaning up a challenge response failed (%{reason})"
+  invalid_domain: "Invalid domain name in a challenge: \"%{domain}\""
   invalid_token: "The authority sent an invalid challenge token"
+  outside_zones: "\"%{domain}\" is in none of the zones of solver \"%{solver}\""
   port_unavailable: "%{address}, port %{port}: cannot listen (%{reason})"
   service_down: "SERVICE DOWN: Bezel could not start it again after the validation. Start it yourself: %{command}"
   symlink: "%{path}: symbolic link refused"

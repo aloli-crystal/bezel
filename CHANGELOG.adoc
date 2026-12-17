@@ -8,6 +8,26 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.6 — 2026-12-17
+
+Work package L8c: DNS providers.
+
+=== Added
+
+* `Bezel::Provider`: base class, macros (`provider`, `api_error`,
+  `client`, `credential`, `help_url`), `Dns` capability and registry. A
+  provider is a single file; it does not compile if incomplete.
+* `Bezel::Solvers::DnsProvider`: DNS-01 response through a built-in
+  provider, leaving the other values of the same name untouched.
+* `bezel providers` (`p`): known providers and expected variables.
+* `docs/ajouter-un-fournisseur.adoc` (in French).
+
+=== Changed
+
+* `bezel check` refuses an unknown DNS provider.
+
+No provider is built in yet: that is work package L9.
+
 == v0.1.5 — 2026-12-17
 
 Work package L6b: credential vault.

@@ -1,0 +1,118 @@
+= Ajouter un fournisseur DNS
+:toc: left
+:toclevels: 2
+:lang: fr
+:source-highlighter: rouge
+
+Un fournisseur DNS intégré est une classe dans un fichier de `src/bezel/provider/`.
+Aucun autre fichier de code n'est à modifier : il s'enregistre tout seul.
+Il faut ensuite recompiler Bezel.
+
+Pour une API que vous ne voulez pas intégrer, un solveur de type `dns-hook` appelle vos propres scripts, sans recompiler.
+
+== Écrire la classe
+
+Créez `src/bezel/provider/exemple.cr` :
+
+[source,crystal]
+----
+require "api-exemple"
+
+class Bezel::Provider::Exemple < Bezel::Provider::Base
+  include Dns
+
+  provider :exemple, "Exemple DNS"
+  api_error ExempleApi::Error
+  client(ExempleApi::Client) { ExempleApi::Client.new(token: credential(:token)) }
+  credential :token, env: "EXEMPLE_TOKEN", secret: true,
+    help: Messages.t("provider.exemple.token")
+  help_url "https://console.exemple.test/api"
+
+  def records(zone : String, name : String? = nil, type : String? = nil) : Array(DnsEntry)
+    client.records(zone, name, type).map do |record|
+      DnsEntry.new(record.name, record.type, record.value, record.ttl)
+    end
+  end
+
+  def replace_rrset!(zone : String, name : String, type : String,
+                     values : Array(String), ttl : Int32? = nil) : Nil
+    client.replace(zone, name, type, values, ttl)
+  end
+end
+----
+
+Le shard de l'API s'ajoute dans `shard.yml`.
+
+== Les macros
+
+[cols="1,3",options="header"]
+|===
+| Macro | Rôle
+
+| `provider`
+| Nom écrit dans la configuration (`provider = "exemple"`) et nom affiché. Obligatoire.
+
+| `api_error`
+| Classe d'erreur de l'API. Bezel la traduit en message et y masque les secrets.
+
+| `client`
+| Type et construction du client. Il n'est construit, et le coffre ouvert, qu'au premier appel. `client=` en donne un autre dans les specs.
+
+| `credential`
+| Identifiant lu dans le coffre. `env` est le nom de la variable, celui de Beryl s'il existe. `secret: true` le masque dans les erreurs. `optional: true` ou `default:` le rendent facultatif.
+
+| `help_url`
+| Page où créer les identifiants.
+|===
+
+Dans la classe, `credential(:token)` rend la valeur et lève une erreur si elle manque ; `credential?(:token)` rend `nil`.
+
+Les textes d'aide passent par les fichiers de langue : ajoutez `provider.exemple.token` dans `src/bezel/locales/fr.yml` et `en.yml`.
+
+== Les verbes
+
+[cols="1,1,3",options="header"]
+|===
+| Verbe | Statut | À savoir
+
+| `records`
+| obligatoire
+| `name` est relatif à la zone et vide pour le sommet. Beaucoup d'API écrivent `@` : convertissez.
+
+| `replace_rrset!`
+| obligatoire
+| Remplace toutes les valeurs. Une liste vide supprime le rrset, et ne doit pas échouer s'il n'existe pas. Les TXT arrivent entre guillemets.
+
+| `refresh_zone!`
+| facultatif
+| Publie la zone. Le solveur l'appelle après chaque écriture ; les autres verbes ne le font pas.
+
+| `add_value!`, `remove_value!`
+| facultatifs
+| Par défaut, ils lisent puis remplacent. Redéfinissez-les si l'API sait ajouter ou retirer une valeur en une opération.
+|===
+
+Sans un verbe obligatoire, ou sans la macro `provider`, la classe ne compile pas.
+
+== Les tests
+
+Les specs ne contactent jamais la vraie API : donnez au client un transport simulé.
+Vérifiez au moins :
+
+* l'ajout d'une seconde valeur TXT sur le même nom, sans perdre la première ;
+* le retrait d'une seule valeur ;
+* un rrset qui n'existe pas encore, puis qui devient vide ;
+* une erreur de l'API, dont le message ne contient aucun secret.
+
+`spec/support/providers/memory.cr` est un fournisseur complet en mémoire, et `spec/provider_spec.cr` montre comment le tester.
+
+== Vérifier
+
+[source,shell]
+----
+shards build
+bin/bezel providers
+----
+
+Votre fournisseur apparaît avec les variables qu'il attend.
+Documentez les droits minimaux du jeton : limité à la zone et à la gestion des enregistrements quand l'API le permet.
