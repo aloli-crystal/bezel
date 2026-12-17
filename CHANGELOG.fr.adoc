@@ -8,6 +8,19 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.13 — 2026-12-18
+
+Lot L9d : fournisseur DNS intégré Hetzner Cloud.
+
+=== Ajouté
+
+* Fournisseur `hetzner` (shard `api-hetzner`, API Hetzner Cloud),
+  identifiant `HCLOUD_TOKEN`. Une valeur TXT s'ajoute et se retire par les
+  actions atomiques `add_records` et `remove_records`, attendues jusqu'à
+  leur fin ; une zone verrouillée par une autre action est réessayée.
+* Droits du jeton Hetzner dans le README : un projet entier, en lecture et
+  écriture.
+
 == v0.1.12 — 2026-12-18
 
 Lot L9b : fournisseur DNS intégré Gandi LiveDNS.

@@ -93,6 +93,15 @@ accept_terms = false
 #zones = ["example.com"]
 #propagation_seconds = 60
 #
+# Hetzner Cloud DNS. Coffre : HCLOUD_TOKEN, jeton d'API en lecture et
+# écriture. Il vaut pour tout son projet : réservez un projet aux zones DNS,
+# et de préférence à une zone de validation (alias DNS, en fin de fichier).
+#[solvers.hetzner]
+#type = "dns"
+#provider = "hetzner"
+#zones = ["validation.example.com"]
+#propagation_seconds = 60
+#
 # Gandi LiveDNS. Coffre : GANDI_PAT, jeton d'accès personnel avec la seule
 # permission « Gérer la configuration technique des domaines », limité aux
 # domaines concernés.

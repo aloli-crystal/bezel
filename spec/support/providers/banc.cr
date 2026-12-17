@@ -5,6 +5,7 @@
 require "http/client"
 require "json"
 require "../apis/gandi"
+require "../apis/hetzner"
 require "../apis/ovh"
 require "../../../src/bezel"
 
@@ -43,6 +44,18 @@ class Bezel::Provider::GandiBanc < Bezel::Provider::Gandi
       fake = FakeGandi.new(credential(:token))
       fake.on_change = ->Banc.mirror(String, Array(String))
       GandiApi::Client.new(token: credential(:token), transport: fake)
+    end
+  end
+end
+
+class Bezel::Provider::HetznerBanc < Bezel::Provider::Hetzner
+  provider :"hetzner-banc", "Hetzner simulé"
+
+  def client : HetznerApi::Cloud::Client
+    @__client ||= begin
+      fake = FakeHetzner.new(credential(:token))
+      fake.on_change = ->Banc.mirror(String, Array(String))
+      HetznerApi::Cloud::Client.new(token: credential(:token), transport: fake)
     end
   end
 end

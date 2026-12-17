@@ -240,6 +240,17 @@ link:docs/ajouter-un-fournisseur.adoc[`docs/ajouter-un-fournisseur.adoc`] expliq
 * Le sommet de la zone s'appelle `@` chez Gandi, la chaîne vide dans Bezel.
 * `refresh_zone!` reste sans effet : LiveDNS publie de lui-même.
 
+=== Hetzner Cloud DNS (`provider/hetzner.cr`)
+
+* Client `HetznerApi::Cloud::Client` du shard `api-hetzner` (0.1.9 ou plus, pour `change_ttl`). L'ancienne console DNS n'est pas prise en charge.
+* `add_value!` et `remove_value!` utilisent les actions atomiques `add_records` et `remove_records` : les autres valeurs ne sont ni lues pour être réécrites, ni touchées. `add_records` crée le rrset absent ; `remove_records` supprime le rrset devenu vide.
+* Une valeur se retire sous la forme exacte que l'API a gardée, retrouvée par comparaison sans guillemets : l'API désigne un enregistrement par sa valeur.
+* Chaque écriture rend une action, attendue jusqu'à sa fin (lecture toutes les secondes, une minute au plus). Une action refusée par le verrou de la zone (HTTP 423, `locked`) est relancée jusqu'à six essais, avec une attente qui double à partir d'une seconde.
+* `replace_rrset!` crée le rrset, ou appelle `set_records`, puis `change_ttl` si un TTL différent est demandé.
+* Un TXT est écrit entre guillemets, en chaînes de 255 octets au plus (`HetznerApi::Cloud.txt_value`).
+* Identifiant `HCLOUD_TOKEN` : Beryl n'en a pas pour l'API Cloud (seulement `HETZNER_ROBOT_USER` et `HETZNER_ROBOT_PASSWORD`, pour l'API Robot) ; c'est le nom de l'outil officiel `hcloud` et de la documentation du shard.
+* `refresh_zone!` reste sans effet : Hetzner publie de lui-même.
+
 == Programmes externes
 
 Tout programme est lancé par `Runner`.
@@ -259,7 +270,6 @@ Tout programme est lancé par `Runner`.
 `bezel` est le client en ligne de commande.
 Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans le dépôt `aloli-crystal/acme`.
 Les fournisseurs intégrés s'appuient sur les shards `api-ovh`, `api-gandi` et `api-hetzner`, en Crystal pur : ils n'ajoutent aucune bibliothèque C.
-Le fournisseur Hetzner reste à écrire (lot L9d).
 
 == Décisions
 

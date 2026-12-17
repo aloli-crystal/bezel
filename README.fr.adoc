@@ -12,9 +12,9 @@ WARNING: Bezel est jeune. Il n'a été essayé que face à https://github.com/le
 
 Bezel obtient, renouvelle et déploie des certificats, par HTTP-01 (webroot et standalone) ou DNS-01 (vos scripts ou un fournisseur intégré, certificats wildcard compris).
 
-Fournisseurs DNS intégrés : OVHcloud, Gandi.
+Fournisseurs DNS intégrés : OVHcloud, Gandi, Hetzner.
 
-Ce qui est prévu : fournisseur DNS Hetzner, révocation, ACME Renewal Information (ARI).
+Ce qui est prévu : révocation, ACME Renewal Information (ARI).
 
 FreeBSD est la plateforme cible.
 Le code reste compatible avec Linux et macOS.
@@ -268,6 +268,34 @@ Donnez-lui la seule permission « Gérer la configuration technique des domaines
 
 LiveDNS ne sait que remplacer toutes les valeurs d'un nom : Bezel lit les valeurs en place, les réécrit avec la sienne, puis les réécrit sans elle, et supprime le nom quand il n'a plus de valeur.
 Deux écritures simultanées sur le même nom, par Bezel et par un autre outil, peuvent donc se gêner.
+
+==== Hetzner Cloud DNS
+
+[source,toml]
+----
+[solvers.hetzner]
+type = "dns"
+provider = "hetzner"
+zones = ["example.net"]
+propagation_seconds = 60
+----
+
+Dans le coffre (Beryl n'a pas encore de variable pour l'API Hetzner Cloud ; c'est celle de l'outil officiel `hcloud`) :
+
+[source,toml]
+----
+[hetzner]
+HCLOUD_TOKEN = "…"
+----
+
+Seule la nouvelle API DNS de Hetzner Cloud est prise en charge, pas l'ancienne console DNS (`dns.hetzner.com`).
+Créez le jeton dans la Hetzner Console (https://console.hetzner.com/), dans le projet qui contient la zone : « Security », « API tokens », droits « Read & Write ».
+
+Hetzner ne permet pas plus fin : un jeton vaut pour tout son projet, et peut modifier toutes ses ressources, serveurs compris.
+Placez les zones DNS dans un projet qui ne contient rien d'autre, et de préférence une seule zone réservée aux validations, désignée par un alias DNS.
+
+Bezel ajoute et retire sa valeur par les actions atomiques de l'API (`add_records`, `remove_records`), sans réécrire les autres, et attend la fin de chaque action.
+Une action refusée parce qu'une autre est en cours sur la zone est relancée, cinq fois au plus.
 
 === Scripts DNS
 

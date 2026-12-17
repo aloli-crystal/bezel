@@ -272,6 +272,9 @@ provider:
   gandi:
     name: "Gandi LiveDNS"
     token: "Gandi personal access token, with only the permission \"Manage domain name technical configurations\", limited to the domains concerned"
+  hetzner:
+    name: "Hetzner Cloud DNS"
+    token: "Hetzner Cloud API token with read and write access, from a project kept for DNS zones: it is valid for the whole project"
   not_https: "Address refused for a DNS provider API: HTTPS is required (%{host})"
   ovh:
     application_key: "OVH application key"

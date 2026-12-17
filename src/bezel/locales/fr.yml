@@ -276,6 +276,9 @@ provider:
   gandi:
     name: "Gandi LiveDNS"
     token: "Jeton d'accès personnel Gandi, avec la seule permission « Gérer la configuration technique des domaines », limité aux domaines concernés"
+  hetzner:
+    name: "Hetzner Cloud DNS"
+    token: "Jeton d'API Hetzner Cloud en lecture et écriture, d'un projet réservé aux zones DNS : il vaut pour tout le projet"
   not_https: "Adresse refusée pour une API de fournisseur DNS : HTTPS est exigé (%{host})"
   ovh:
     application_key: "Clé d'application OVH (Application Key)"
