@@ -4,6 +4,7 @@ require "./config/table"
 require "./domain"
 require "./error"
 require "./resolver"
+require "./trust"
 
 module Bezel
   # Configuration de Bezel, lue dans un fichier TOML et validée en entier :
@@ -169,24 +170,42 @@ module Bezel
 
     # Lit et valide un fichier. Lève `ConfigError`.
     def self.load(path : String = DEFAULT_PATH) : Config
-      info = File.info?(path) || raise ConfigError.new("config.not_found", path: path)
+      raise ConfigError.new("config.not_found", path: path) unless File.exists?(path)
       # Les hooks de ce fichier sont exécutés : qui l'écrit commande Bezel.
-      if info.permissions.other_write?
-        raise ConfigError.new("config.world_writable", path: path)
+      {path, File.realpath(path)}.each { |name| refuse(Trust.directory_problem(name)) }
+      source = File.open(path) do |file|
+        refuse(Trust.problem(path, file.info))
+        file.gets_to_end
       end
-      parse(File.read(path))
+      parse(source)
     rescue ex : IO::Error
       raise ConfigError.new("config.unreadable", path: path, reason: ex.os_error.try(&.message))
     end
 
+    private def self.refuse(problem : Trust::Problem?) : Nil
+      return unless problem
+      if owner = problem.owner
+        raise ConfigError.new("config.owner", path: problem.path, owner: owner)
+      end
+      raise ConfigError.new("config.permissions", path: problem.path, mode: problem.mode)
+    end
+
     # Valide un texte TOML. Lève `ConfigError`.
     def self.parse(source : String) : Config
-      new(Table.new(TOML.parse_to_hash(source)))
+      new(Table.new(read(source)))
+    end
+
+    private def self.read(source : String) : Hash(String, TOML::Type)
+      TOML.parse_to_hash(source)
     rescue ex : TOML::ParseError
       # Le message du parseur peut citer une valeur : il n'est pas repris.
       # Il ne donne la position que pour une erreur de syntaxe.
       raise ConfigError.new("config.structure") if ex.line.zero?
       raise ConfigError.new("config.syntax", line: ex.line, column: ex.column)
+    rescue
+      # Le parseur ne lève pas que ses propres erreurs : un nombre trop grand,
+      # une date impossible.
+      raise ConfigError.new("config.structure")
     end
 
     private def initialize(root : Table)

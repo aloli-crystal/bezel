@@ -75,7 +75,7 @@ describe Bezel::Vault do
       vault.fetch("GANDI_PAT")
       vault.fetch?("ABSENTE_PAT")
       calls = File.read_lines(log)
-      calls.should eq(["--decrypt --identity - #{coffre.file}"])
+      calls.should eq(["--decrypt --identity - #{coffre.file}"].map(&.sub(coffre.file, File.realpath(coffre.file))))
       Dir.children(dir).sort!.should eq(["age", "credentials.toml.age", "identity", "log"])
     end
   end
@@ -112,6 +112,51 @@ describe Bezel::Vault do
       expect_vault_error("vault.permissions") { coffre.open.fetch("GANDI_PAT") }
       coffre.program = File.join(dir, "absent")
       expect_vault_error("vault.age_missing") { coffre.open.fetch("GANDI_PAT") }
+    end
+  end
+
+  it "refuse un répertoire où d'autres peuvent remplacer le coffre, sauf avec le bit collant" do
+    with_vault(CONTENT) do |coffre, dir|
+      [0o777, 0o770].each do |mode|
+        File.chmod(dir, mode)
+        expect_vault_error("vault.directory") { coffre.open.fetch("GANDI_PAT") }
+      end
+      File.chmod(dir, 0o1777)
+      coffre.open.fetch("GANDI_PAT").should contain(SECRET)
+    end
+  end
+
+  it "contrôle le vrai fichier, et le donne à age, quand le coffre est un lien symbolique" do
+    with_vault(CONTENT) do |coffre, dir|
+      real = File.join(dir, "reel")
+      Dir.mkdir(real)
+      target = File.join(real, "coffre")
+      File.rename(coffre.file, target)
+      File.symlink(target, coffre.file)
+      log = File.join(dir, "log")
+      coffre.program = write_script(File.join(dir, "age"), %(echo "$@" >> "#{log}"\nexec "#{TestVault.age}" "$@"))
+      coffre.open.fetch("GANDI_PAT").should contain(SECRET)
+      File.read(log).should contain(File.realpath(target))
+      File.chmod(real, 0o777)
+      expect_vault_error("vault.directory") { coffre.open.fetch("GANDI_PAT") }
+    end
+  end
+
+  it "ne se bloque pas sur un tube nommé" do
+    with_vault(CONTENT) do |coffre|
+      File.delete(coffre.file)
+      Process.run("mkfifo", [coffre.file]).success?.should be_true
+      File.chmod(coffre.file, 0o600)
+      expect_vault_error("vault.not_file") { coffre.open.fetch("GANDI_PAT") }
+    end
+  end
+
+  it "signale un TOML dont le parseur échoue autrement que par une erreur de syntaxe" do
+    with_vault(CONTENT) do |coffre|
+      ["99999999999999999999", "0xffffffffffffffffffffff", "2026-13-45", "99:99:99", %("#{SECRET}\\UFFFFFFFF")].each do |value|
+        coffre.encrypt("GANDI_PAT = #{value}")
+        expect_vault_error("vault.invalid_toml") { coffre.open.fetch("GANDI_PAT") }
+      end
     end
   end
 

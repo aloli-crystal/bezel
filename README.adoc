@@ -86,6 +86,8 @@ reload = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "reload"]
 ----
 +
 `accept_terms = true` means that you have read and accepted the terms of the authority.
++
+This file, its directory and the programs it names must belong to root or to `acme`, and be writable by neither the group nor others: otherwise, Bezel refuses.
 
 . Check, simulate, then act, always as the `acme` user:
 +

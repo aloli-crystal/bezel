@@ -109,6 +109,15 @@ describe Bezel::Solvers::Webroot do
     end
   end
 
+  it "ne laisse pas de fichier temporaire après une erreur" do
+    with_tmpdir do |dir|
+      challenges = File.join(dir, ".well-known", "acme-challenge")
+      Dir.mkdir_p(File.join(challenges, CHALLENGE.token))
+      expect_solver_error("solver.webroot_failed") { present(webroot(dir)) }
+      Dir.children(challenges).should eq([CHALLENGE.token])
+    end
+  end
+
   it "refuse un jeton qui n'est pas du base64url" do
     with_tmpdir do |dir|
       ["", "court", "../../../../etc/passwd-aaaaaaaa", "a" * 21, "#{"a" * 30}/b", "#{"a" * 30}\n"].each do |token|

@@ -84,6 +84,8 @@ describe Bezel::Config do
       solver.zone_for("a.sub.example.net").should eq("sub.example.net")
       solver.zone_for("a.example.net").should eq("example.net")
       solver.zone_for("example.com").should be_nil
+      solver.zone_for("notexample.net").should be_nil
+      solver.zone_for("xsub.example.net").should eq("example.net")
     end
   end
 
@@ -223,6 +225,12 @@ describe Bezel::Config do
     cert.challenge_domain("*.a.net").should eq("validation.example.org")
   end
 
+  it "signale une valeur qui fait échouer le parseur autrement que par une erreur de syntaxe" do
+    ["99999999999999999999", "0xffffffffffffffffffffff", "2026-13-45", "99:99:99", "2026-02-30T25:61:00Z", %("\\UFFFFFFFF")].each do |value|
+      expect_raises(Bezel::ConfigError) { Bezel::Config.parse("version = #{value}") }
+    end
+  end
+
   describe ".load" do
     it "signale un fichier absent, illisible ou modifiable par tous" do
       with_tmpdir do |dir|
@@ -232,7 +240,12 @@ describe Bezel::Config do
         File.write(path, ACCOUNT)
         Bezel::Config.load(path).accounts.keys.should eq(["le"])
         File.chmod(path, 0o666)
-        expect_config_error("config.world_writable", path) { Bezel::Config.load(path) }
+        expect_config_error("config.permissions", path) { Bezel::Config.load(path) }
+        File.chmod(path, 0o660)
+        expect_config_error("config.permissions", path) { Bezel::Config.load(path) }
+        File.chmod(path, 0o600)
+        File.chmod(dir, 0o770)
+        expect_config_error("config.permissions", dir) { Bezel::Config.load(path) }
       end
     end
   end

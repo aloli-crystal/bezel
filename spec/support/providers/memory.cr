@@ -9,6 +9,8 @@ class MemoryApi
   getter calls = [] of String
   getter rrsets = {} of {String, String, String} => Array(String)
   property failure : Exception? = nil
+  # Attente avant de répondre à la prochaine écriture.
+  property delay : Time::Span? = nil
 
   def initialize(@token : String)
   end
@@ -19,6 +21,10 @@ class MemoryApi
   end
 
   def put(zone : String, name : String, type : String, values : Array(String)) : Nil
+    if delay = @delay
+      @delay = nil
+      sleep delay
+    end
     call("put #{zone} #{name} #{type} #{values.size}")
     values.empty? ? rrsets.delete({zone, name, type}) : (rrsets[{zone, name, type}] = values)
   end
@@ -58,5 +64,21 @@ class Bezel::Provider::Memory < Bezel::Provider::Base
 
   def refresh_zone!(zone : String) : Nil
     client.publish(zone)
+  end
+end
+
+# Fournisseur à deux secrets, dont l'un est le début de l'autre.
+class Bezel::Provider::Pair < Bezel::Provider::Base
+  include Dns
+
+  provider :pair, "Deux secrets"
+  credential :short, env: "PAIR_SHORT", secret: true, help: "Court"
+  credential :long, env: "PAIR_LONG", secret: true, help: "Long"
+
+  def records(zone : String, name : String? = nil, type : String? = nil) : Array(DnsEntry)
+    [] of DnsEntry
+  end
+
+  def replace_rrset!(zone : String, name : String, type : String, values : Array(String), ttl : Int32? = nil) : Nil
   end
 end

@@ -20,18 +20,25 @@ This document will be completed by the hardening work package (L11).
 
 == Credentials
 
-* Text returned by a provider API is shown without the credentials Bezel has read. An encoded form of a credential would not be recognised.
+* Text returned by a provider API is shown without the credentials Bezel has read, in clear, URL-encoded, JSON-escaped or base64 form. The text of an unexpected error is not shown, only its class and the system error. A credential split or otherwise transformed by the API would not be recognised.
 * Credentials are read from a vault encrypted with `age`, opened only when needed. They never appear in command arguments, messages or logs.
 * The server identity must belong to the user running Bezel, with permissions 0600 or stricter.
+* The vault, `age`, the configuration and every program Bezel runs must belong to root or to the user running Bezel, and must not be writable by the group or by others. So must the directories of the vault, the identity and the configuration, unless the sticky bit is set: whoever can write there could swap the file after the check. The real path of the vault is given to `age`.
+* Remaining risk: the user running Bezel can swap the vault between the check and its use by `age`. That user can read the identity anyway.
 * The vault protects credentials at rest (backups, copies). It does not protect against someone who controls the account running Bezel, or root.
 * Give each server its own identity and a small vault that holds only what Bezel needs.
 
 == External programs and challenge files
 
 * External programs are started without a shell, from absolute paths, with a rebuilt environment and a time limit. Their output is never shown or logged.
+* Each program runs in its own session. When its time is up, its whole process group is terminated, so a child cannot act after Bezel moved on (for example, publish a TXT record after the cleanup, or stop a service after its restart).
+* Remaining risk: Bezel cannot signal a program that runs as another user, for example through `sudo`. It then waits for its real end (up to ten minutes for `stop_command`), reports that it may still run, and checks the service again after the restart. A program that starts its own session (a daemon) also escapes. Keep the commands short, and give `sudo` only the commands Bezel needs.
+* Remaining risk: a built-in DNS provider call that does not answer is abandoned after two minutes, because Crystal cannot interrupt it. If it succeeds later, Bezel removes the value again, as long as Bezel is still running. Providers must set their own network timeouts.
 * A DNS script receives its credentials in its environment, never in arguments, and only those named in the configuration. The environment of a process can be read by root and by the same user.
 * In webroot mode, Bezel follows no symbolic link below the web root, and removes only the file it created.
-* In standalone mode, Bezel answers only for the expected token.
+* In standalone mode, Bezel answers only for the expected token, closes idle connections after five seconds, keeps at most 64 connections, and closes them all before restarting the service.
+* In standalone mode, Bezel probes every local address before stopping the service, warns if the service still answers after `stop_command`, and checks that the service answers again everywhere it answered before. IPv6 link-local addresses are not probed.
+* The CNAME of a DNS alias is read without DNSSEC. It only serves to refuse earlier: a forged answer can delay an issuance, not obtain a certificate.
 
 == Supported versions
 

@@ -8,6 +8,34 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.10 — 2026-12-17
+
+Fixes after the review of work packages L6b, L7 and L8.
+
+=== Fixed
+
+* A program that runs over its time limit is stopped together with
+  everything it started. If it is out of reach (`sudo`), Bezel waits for its
+  real end before restarting a service, then checks the service again.
+* A program that cannot start (no more processes or file descriptors) gives
+  a clear error; the restart of the service is tried again.
+* The standalone server closes idle connections, limits their number and
+  closes them all before restarting the service.
+* Standalone mode probes the service on every address of the machine, warns
+  if the stop has no effect or if nothing answered before, and no longer
+  takes a lack of file descriptors for a free port.
+* Each operation of a built-in DNS provider is limited to two minutes.
+* The vault, the configuration and the programs must belong to root or to
+  the current user and be writable by neither the group nor others, as must
+  the directories of the vault and the configuration.
+* Credentials are also masked in encoded forms, and a credential that starts
+  another one no longer reveals the end of the other.
+* TOML that the parser rejects other than by a syntax error is reported as
+  invalid.
+* A SIGHUP ignored at startup (`nohup`) stays ignored.
+* An over-long program output stops the program instead of waiting for the
+  time limit.
+
 == v0.1.9 — 2026-12-17
 
 Work package L8b: DNS alias mode.

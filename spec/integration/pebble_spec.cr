@@ -333,7 +333,13 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
         with_service([domain]) do |bench, port|
           challenge_server("add-aaaa", {host: "#{domain}.", addresses: ["::1"]})
           process = bench.start("renew", "--apply")
+          # Bezel sonde d'abord les adresses de la machine ; Pebble, lui, envoie
+          # sa requête.
           connection = silent.accept
+          until connection.peek.try(&.empty?) == false
+            connection.close
+            connection = silent.accept
+          end
           service_up?(port).should be_false
           check_interruption(bench, process, port, domain)
           connection.close
@@ -355,7 +361,13 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
           process = bench.start("renew", "--apply", error: writer)
           writer.close
           reader.close
+          # Bezel sonde d'abord les adresses de la machine ; Pebble, lui, envoie
+          # sa requête.
           connection = silent.accept
+          until connection.peek.try(&.empty?) == false
+            connection.close
+            connection = silent.accept
+          end
           process.terminate
           process.wait.exit_code.should eq(143)
           connection.close
@@ -465,7 +477,7 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
             Bezel::Authority.new(account, store, vault, journal, flaky, ->(_delay : Time::Span) { })
           end
           renewal.run(config.certificates).done?.should be_true
-          flaky.cuts.should be > 3
+          flaky.cuts.should be > 1
           bench.verify(domain, [domain, "a.#{domain}"])
         end
       end

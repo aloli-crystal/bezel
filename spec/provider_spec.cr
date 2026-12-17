@@ -74,6 +74,20 @@ describe Bezel::Provider do
       end
     end
 
+    it "masque un secret entier quand un autre en est le début, et ses formes encodées" do
+      secret = %(abc/SUITE+ "x" & é)
+      ENV["PAIR_SHORT"], ENV["PAIR_LONG"] = "abc", secret
+      provider = Bezel::Provider.build("pair", Bezel::Vault.new(Bezel::Config::Vault.new(environment: true)))
+      provider.check_credentials
+      forms = [secret, URI.encode_www_form(secret), URI.encode_www_form(secret, space_to_plus: false),
+               URI.encode_www_form(secret).gsub(/%../, &.downcase), secret.to_json[1..-2],
+               Base64.strict_encode(secret), Base64.urlsafe_encode(secret, padding: false)]
+      forms.each { |form| provider.failure("<#{form}>").params["detail"].should eq("<***>") }
+    ensure
+      ENV.delete("PAIR_SHORT")
+      ENV.delete("PAIR_LONG")
+    end
+
     it "masque les secrets dans une erreur de l'API, et n'attache pas l'erreur d'origine" do
       with_memory do |provider|
         provider.client.failure = MemoryApi::Error.new("refus de #{SECRET} #{"x" * 1000}")

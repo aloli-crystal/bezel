@@ -22,6 +22,12 @@ module Bezel
       STDERR.flush
     end
 
+    # Reçoit ce qui mérite l'attention sans être un échec.
+    property warn : Error -> = ->(warning : Error) do
+      STDERR.puts Messages.t("cli.warning", message: warning.localized)
+      STDERR.flush
+    end
+
     # Publie la preuve d'un défi.
     abstract def present(domain : String, token : String, key_authorization : String) : Nil
 
@@ -100,11 +106,13 @@ module Bezel
       # n'est pas repris : il peut contenir une donnée sensible.
       error = ex.is_a?(Error) ? ex : SolverError.new("solver.cleanup_failed", reason: ex.class)
       failures << error
-      begin
-        report.call(error)
-      rescue IO::Error
-        # Sortie d'erreur fermée : le nettoyage passe avant l'affichage.
-      end
+      tell(report, error)
+    end
+
+    # Une sortie d'erreur fermée ne doit arrêter ni l'émission ni le nettoyage.
+    protected def tell(listener : Error ->, error : Error) : Nil
+      listener.call(error)
+    rescue IO::Error
     end
   end
 end

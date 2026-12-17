@@ -1,3 +1,7 @@
+require "base64"
+require "json"
+require "uri"
+
 module Bezel::Provider
   # Identifiant attendu par un fournisseur. `env` est le nom de la variable
   # dans le coffre.
@@ -87,8 +91,18 @@ module Bezel::Provider
     # la même raison.
     def failure(detail : String?) : ProviderError
       text = detail.presence || "?"
-      @secrets.each { |secret| text = text.gsub(secret, "***") }
+      # Le plus long d'abord : un secret peut être le début d'un autre.
+      forms = @secrets.flat_map { |secret| encodings(secret) }.reject(&.empty?).uniq!.sort_by! { |form| -form.size }
+      text = text.gsub(Regex.union(forms), "***") unless forms.empty?
       ProviderError.new("provider.api_error", provider: name, detail: text[0, DETAIL_SIZE])
+    end
+
+    # Formes sous lesquelles une API peut citer un secret : en clair, dans une
+    # URL, en JSON ou en base64.
+    private def encodings(secret : String) : Array(String)
+      escaped = [URI.encode_www_form(secret), URI.encode_www_form(secret, space_to_plus: false), URI.encode_path_segment(secret)]
+      [secret, secret.to_json[1..-2], Base64.strict_encode(secret), Base64.urlsafe_encode(secret),
+       Base64.urlsafe_encode(secret, padding: false)] + escaped + escaped.map(&.gsub(/%[0-9A-F]{2}/, &.downcase))
     end
 
     def inspect(io : IO) : Nil

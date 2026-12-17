@@ -37,6 +37,8 @@ module Bezel::Solvers
 
     # Un identifiant absent se découvre avant d'avoir lancé un script.
     protected def prepare : Nil
+      Runner.check(@settings.present_command)
+      Runner.check(@settings.cleanup_command)
       credentials
     end
 

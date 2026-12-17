@@ -8,6 +8,33 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.10 — 2026-12-17
+
+Corrections après relecture des lots L6b, L7 et L8.
+
+=== Corrigé
+
+* Un programme qui dépasse son délai est arrêté avec tout ce qu'il a lancé.
+  S'il est hors de portée (`sudo`), Bezel attend sa fin réelle avant de
+  relancer un service, puis vérifie encore le service.
+* Un programme qui ne démarre pas (plus de processus, plus de descripteurs)
+  donne une erreur claire ; la relance du service est essayée de nouveau.
+* Le serveur du mode standalone ferme les connexions inactives, en limite le
+  nombre et les ferme toutes avant la relance du service.
+* Le mode standalone sonde le service sur toutes les adresses de la machine,
+  avertit si l'arrêt est sans effet ou si rien ne répondait avant, et ne
+  prend plus un manque de descripteurs pour un port libre.
+* Une opération d'un fournisseur DNS intégré est bornée à deux minutes.
+* Le coffre, la configuration et les programmes doivent appartenir à root
+  ou à l'utilisateur courant et n'être modifiables ni par le groupe ni par
+  les autres, comme leurs répertoires pour le coffre et la configuration.
+* Un secret est masqué aussi sous ses formes encodées, et un secret qui
+  commence un autre ne laisse plus voir la fin de celui-ci.
+* Un TOML que le parseur refuse autrement que par une erreur de syntaxe est
+  signalé comme invalide.
+* Un SIGHUP ignoré au lancement (`nohup`) reste ignoré.
+* Une sortie de programme trop longue l'arrête au lieu d'attendre le délai.
+
 == v0.1.9 — 2026-12-17
 
 Lot L8b : mode alias DNS.

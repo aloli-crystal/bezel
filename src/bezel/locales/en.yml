@@ -190,12 +190,15 @@ cli:
 
     Options:
   useless_option: "Error: %{option} has no effect with %{command}"
+  warning: "Warning: %{message}"
 command:
   failed: "%{program} failed (%{status}). Its output is not shown, because it may contain a secret."
   not_found: "%{program}: program missing or not executable (an absolute path is required)"
   not_started: "%{program}: cannot be started (%{reason})"
+  owner: "%{program}: refused, because it belongs to %{owner}. It must belong to root or to the user running Bezel"
+  permissions: "%{program}: refused, because other users can modify it (mode %{mode}). Remove that permission: chmod go-w"
+  still_running: "%{program} did not finish within %{seconds} s, and Bezel could not stop it (started by sudo?): it may still be running"
   timeout: "%{program}: stopped, still running after %{seconds} seconds"
-  world_writable: "%{program}: refused, this program is writable by everyone; remove that permission (chmod o-w)"
 config:
   alias_without_dns: "%{path}: a DNS alias needs a solver of type dns or dns-hook, which \"%{solver}\" is not"
   duplicate_certificate: "%{path}: another certificate already has \"%{domain}\" as its main name"
@@ -218,6 +221,8 @@ config:
   not_table: "%{path}: expected a table"
   not_tables: "%{path}: expected an array of tables, written [[%{path}]]"
   outside_zones: "%{path}: \"%{domain}\" is in none of the zones of solver \"%{solver}\""
+  owner: "%{path} belongs to %{owner}, who could change the commands Bezel runs. Give it to root or to the user running Bezel"
+  permissions: "Other users can modify %{path} (mode %{mode}), and so the commands Bezel runs. Remove that permission: chmod go-w"
   structure: "Invalid TOML: a key or a table is defined twice"
   syntax: "Invalid TOML at line %{line}, column %{column}"
   unknown_account: "%{path}: this account is not defined in [accounts]"
@@ -230,7 +235,6 @@ config:
   unreadable: "%{path}: cannot be read (%{reason})"
   unsupported_version: "version: only version %{supported} of the schema is supported"
   wildcard_without_dns: "%{path}: \"%{domain}\" needs a solver of type dns or dns-hook"
-  world_writable: "%{path}: anyone can modify this file, whose commands are executed; remove that permission (chmod o-w)"
 journal:
   account_created: "Account \"%{account}\" created: %{url}"
   account_found: "Account \"%{account}\" found: %{url}"
@@ -282,9 +286,12 @@ solver:
   hook_failed: "The DNS script %{program} (%{action}) failed for \"%{domain}\" (%{status}). Its output is not shown, because it may contain a secret: run it by hand to see it."
   invalid_domain: "Invalid domain name in a challenge: \"%{domain}\""
   invalid_token: "The authority sent an invalid challenge token"
+  nothing_listening: "Nothing answered on port %{port} before stop_command. Bezel will not be able to check that the service is back"
   outside_zones: "\"%{domain}\" is in none of the zones of solver \"%{solver}\""
   port_unavailable: "%{address}, port %{port}: cannot listen (%{reason})"
+  provider_timeout: "%{provider}: no answer for \"%{domain}\" within %{seconds} s"
   service_down: "SERVICE DOWN: Bezel could not start it again after the validation. Start it yourself: %{command}"
+  still_listening: "A service still answers on port %{port} after stop_command (%{addresses}). It will receive the validation instead of Bezel"
   symlink: "%{path}: symbolic link refused"
   webroot_failed: "%{path}: %{reason}"
 state:
@@ -312,6 +319,7 @@ store:
 vault:
   age_missing: "%{path}: the age program is missing. Install it (`pkg install age`) or set its path in vault.age"
   ambiguous: "%{path}: variable %{variable} has two different values"
+  directory: "Other users can replace the files in %{path} (mode %{mode}). Remove that permission: chmod go-w"
   file_missing: "%{path}: vault not found. Create it, or set its path in vault.file"
   identity_missing: "%{path}: age identity not found. Create it with `age-keygen`, or set its path in vault.identity"
   invalid_identity: "%{path}: this file does not contain an age identity (AGE-SECRET-KEY-…)"

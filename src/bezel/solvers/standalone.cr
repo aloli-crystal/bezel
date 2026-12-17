@@ -1,7 +1,8 @@
-require "http/server"
 require "../config"
+require "../local_addresses"
 require "../runner"
 require "../solver"
+require "./standalone/server"
 
 module Bezel::Solvers
   # HTTP-01 (RFC 8555, section 8.3) par un petit serveur HTTP tenu par Bezel.
@@ -15,25 +16,35 @@ module Bezel::Solvers
   # tenu, et le site reste arrêté jusqu'à ce que quelqu'un s'en aperçoive.
   # Bezel vérifie donc que le port est libre, relance, vérifie que le service
   # répond comme avant, recommence au besoin, et signale tout échec.
+  #
+  # Une commande d'arrêt trop longue est l'autre piège : elle couperait le
+  # service après sa relance. Bezel l'arrête avec tout ce qu'elle a lancé, ou
+  # attend sa fin si elle a d'autres droits (`sudo`).
   class Standalone < Solver
     PATH_PREFIX = "/.well-known/acme-challenge/"
 
     # Essais de `start_command`.
     private ATTEMPTS = 3
 
-    # Adresse à contacter pour savoir si un service écoute sur toutes.
-    private LOOPBACK = {"0.0.0.0" => "127.0.0.1", "::" => "::1"}
+    # Attente de la fin d'une commande d'arrêt que Bezel ne peut pas tuer.
+    LINGER = 10.minutes
+
+    # Adresses qui désignent toutes celles de la machine.
+    private ANY = {"0.0.0.0", "::"}
 
     @responses = {} of String => String
-    @server : HTTP::Server? = nil
+    @server : Server? = nil
     @opened = false
     # Adresses où le service répondait avant son arrêt.
     @served = [] of String
+    # Vrai si la commande d'arrêt a dépassé son délai : elle peut encore agir.
+    @overrun = false
 
     # *pause* sépare deux essais ; *patience* est l'attente maximale d'un
-    # changement d'état du port.
+    # changement d'état du port ; *timeout* et *linger* bornent les commandes.
     def initialize(@settings : Config::Standalone, @pause : Time::Span = 1.second,
-                   @patience : Time::Span = 10.seconds)
+                   @patience : Time::Span = 10.seconds, @timeout : Time::Span = Runner::DEFAULT_TIMEOUT,
+                   @linger : Time::Span = LINGER)
     end
 
     def present(domain : String, token : String, key_authorization : String) : Nil
@@ -47,6 +58,12 @@ module Bezel::Solvers
       finish if @responses.empty?
     end
 
+    # Découvrir après l'arrêt du service que sa relance est impossible serait
+    # trop tard.
+    protected def prepare : Nil
+      {@settings.stop_command, @settings.start_command}.each { |command| Runner.check(command) if command }
+    end
+
     protected def finish : Nil
       return unless @opened
       @opened = false
@@ -58,6 +75,7 @@ module Bezel::Solvers
 
     private def open : Nil
       return if @opened
+      prepare
       # Un port interdit ne le sera pas moins une fois le service arrêté :
       # autant ne pas l'arrêter.
       @settings.addresses.each { |address| check_bindable(address) }
@@ -69,35 +87,49 @@ module Bezel::Solvers
         begin
           finish
         rescue error : Error
-          report.call(error)
+          tell(report, error)
         end
         raise ex
       end
     end
 
     private def serve(failure : Error?) : Nil
-      server = HTTP::Server.new { |context| respond(context) }
+      server = Server.new { |context| respond(context) }
       @settings.addresses.each { |address| bind(server, address, failure) }
       @server = server
-      spawn { server.listen }
-      Fiber.yield
+      server.listen
     end
 
     # Arrête le service. Un échec n'est pas définitif : `service … onestop`
     # échoue quand le service est déjà arrêté. C'est le port qui décide.
     private def stop_service : Error?
       return unless command = @settings.stop_command
-      @served = @settings.addresses.select { |address| listening?(address) }
-      Runner.run(command)
+      addresses = (@settings.addresses.reject(&.in?(ANY)) + LocalAddresses.all).uniq
+      @served = addresses.select { |address| listening?(address) }
+      if @served.empty?
+        tell(warn, SolverError.new("solver.nothing_listening", port: @settings.port))
+      end
+      Runner.run(command, timeout: @timeout, linger: @linger)
+      check_stopped
       nil
     rescue ex : CommandError
+      @overrun = ex.key.in?("command.timeout", "command.still_running")
       ex
     end
 
-    private def bind(server : HTTP::Server, address : String, failure : Error?) : Nil
+    # Un service qui n'écoute que sur une adresse n'empêche pas Bezel d'écouter
+    # sur toutes, mais c'est lui qui recevrait la validation.
+    private def check_stopped : Nil
+      remaining = @served
+      wait_until(@patience) { (remaining = remaining.select { |address| listening?(address) }).empty? }
+      return if remaining.empty?
+      tell(warn, SolverError.new("solver.still_listening", port: @settings.port, addresses: remaining.join(", ")))
+    end
+
+    private def bind(server : Server, address : String, failure : Error?) : Nil
       error = nil
       free = wait_until(@settings.stop_command ? @patience : Time::Span.zero) do
-        server.bind_tcp(address, @settings.port)
+        server.bind(address, @settings.port)
         true
       rescue ex : Socket::Error
         error = ex
@@ -126,7 +158,7 @@ module Bezel::Solvers
       wait_until(@patience) { @settings.addresses.all? { |address| free?(address) } }
       ATTEMPTS.times do |attempt|
         sleep @pause * attempt
-        return if start(command)
+        return if start(command) && steady?
       end
       raise SolverError.new("solver.service_down", command: command.join(' '))
     end
@@ -137,7 +169,8 @@ module Bezel::Solvers
       begin
         Runner.run(command)
         succeeded = true
-      rescue CommandError
+      rescue
+        # Quelle que soit l'erreur, les essais suivants comptent davantage.
         succeeded = false
       end
       return succeeded if @served.empty?
@@ -145,17 +178,25 @@ module Bezel::Solvers
       wait_until(succeeded ? @patience : Time::Span.zero) { @served.all? { |address| listening?(address) } }
     end
 
+    # Après un arrêt qui a dépassé son délai, vérifie que le service tient.
+    private def steady? : Bool
+      return true unless @overrun
+      sleep @pause * 5
+      @served.all? { |address| listening?(address) }
+    end
+
+    # Un manque de descripteurs, par exemple, ne dit rien du port.
     private def free?(address : String) : Bool
       TCPServer.new(address, @settings.port).close
       true
     rescue ex : Socket::Error
-      ex.os_error != Errno::EADDRINUSE
+      ex.os_error.in?(Errno::EACCES, Errno::EADDRNOTAVAIL)
     end
 
     # `remote_address` échoue si la connexion n'est pas établie : avec Crystal
     # 1.19 sur BSD, une connexion refusée passe pour réussie.
     private def listening?(address : String) : Bool
-      socket = TCPSocket.new(LOOPBACK[address]? || address, @settings.port, connect_timeout: 2.seconds)
+      socket = TCPSocket.new(address, @settings.port, connect_timeout: 2.seconds)
       begin
         socket.remote_address
       ensure

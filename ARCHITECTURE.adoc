@@ -28,8 +28,10 @@ src/bezel/provider.cr registre des fournisseurs DNS
 src/bezel/provider/   base, capacité Dns, puis un fichier par fournisseur
 src/bezel/renewal.cr  émission, hooks, déploiement, délais après un échec
 src/bezel/resolver.cr lecture d'un CNAME par UDP
+src/bezel/process_group.cr programme lancé dans sa propre session
 src/bezel/runner.cr   exécution des programmes externes
 src/bezel/situation.cr état d'un certificat comparé à la configuration
+src/bezel/local_addresses.cr adresses IP de la machine
 src/bezel/solver.cr   classe abstraite des solveurs, cycle de vie d'une émission
 src/bezel/solvers.cr  choix du solveur d'un certificat
 src/bezel/solvers/    un fichier par solveur
@@ -41,6 +43,7 @@ src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
 src/bezel/teardown.cr actions exécutées quoi qu'il arrive, signaux compris
 src/bezel/vault.cr    identifiants lus dans le coffre age
 src/bezel/version.cr  version, lue dans shard.yml à la compilation
+src/bezel/trust.cr    propriétaire et droits des fichiers suivis
 src/cli.cr            ligne de commande : options, sous-commandes, codes de sortie
 spec/integration/     scénarios face à Pebble, avec le vrai programme
 ----
@@ -146,11 +149,21 @@ Le service est arrêté une fois et relancé une fois par émission.
 La relance attend que le port soit libre, exécute `start_command`, puis vérifie que le service répond là où il répondait avant l'arrêt.
 Elle est essayée trois fois.
 Un échec de `stop_command` n'arrête pas l'émission si le port est libre, car `service … onestop` échoue quand le service est déjà arrêté.
+Toute exception dans la relance compte comme un essai raté.
+
+Le service est sondé avant l'arrêt sur toutes les adresses de la machine (`LocalAddresses`, par `getifaddrs`), sauf les adresses de lien IPv6.
+Sur FreeBSD et macOS, Bezel peut écouter sur toutes les adresses alors qu'un service tient encore l'une d'elles : c'est lui qui recevrait la validation.
+Bezel avertit donc si un service répond encore après `stop_command`, et si rien ne répondait avant, puisqu'il ne pourra pas vérifier la relance.
+Si `stop_command` a dépassé son délai, la relance n'est acceptée qu'après une seconde vérification : un arrêt tardif aurait pu couper le service relancé.
+
+Le serveur de Bezel ferme une connexion après cinq secondes sans échange, en tient 64 au plus en fermant la plus ancienne, et les ferme toutes avant la relance.
+Un port dont l'état est inconnu (plus de descripteurs) n'est pas pris pour un port libre.
 
 *DNS.*
 Un domaine et son wildcard demandent deux valeurs sur le même nom : `cleanup` retire une valeur, jamais tout le rrset.
 Seules les zones de la configuration sont modifiées, et la plus précise est choisie.
 Les identifiants sont lus avant la première écriture.
+Chaque opération d'un fournisseur intégré a deux minutes. Crystal ne sait pas interrompre une fibre : au-delà, l'opération est abandonnée, et si une écriture aboutit tout de même plus tard, Bezel la défait.
 La valeur du TXT est calculée par la bibliothèque `acme`.
 
 *Scripts DNS.*
@@ -212,22 +225,21 @@ link:docs/ajouter-un-fournisseur.adoc[`docs/ajouter-un-fournisseur.adoc`] expliq
 
 Tout programme est lancé par `Runner`.
 
-* Une commande est une liste d'arguments ; le programme est un chemin absolu, refusé s'il est modifiable par tous.
+* Une commande est une liste d'arguments ; le programme est un chemin absolu. Il doit appartenir à root ou à l'utilisateur courant, et n'être modifiable ni par le groupe ni par les autres (`Trust`). La configuration suit la même règle, son répertoire aussi.
+* Les programmes d'une émission sont contrôlés avant de rien demander, et dès la simulation : un `start_command` refusé après l'arrêt du service laisserait le site arrêté.
 * L'environnement est reconstruit : `PATH` fixe, quelques variables de session et de langue, puis celles que l'appelant nomme.
 * Les sorties vont dans `/dev/null`. Elles peuvent contenir un secret, et un service lancé par la commande garderait un tube ouvert.
-* Au-delà du délai, le programme reçoit SIGTERM, puis SIGKILL. Les programmes qu'il a lui-même lancés ne sont pas arrêtés.
+* Le programme est lancé dans sa propre session (`ProcessGroup`) : `fork`, `setsid`, `execve`, écrits pour ne rien allouer entre `fork` et `execve`. `Process.new` ne permet pas de choisir le groupe, et le système refuse d'en changer une fois le programme démarré.
+* Au-delà du délai, tout le groupe reçoit SIGTERM, puis SIGKILL cinq secondes plus tard : un petit-enfant ne survit pas pour agir après coup.
+* Bezel ne peut pas signaler un programme passé root par `sudo`. Il attend alors la fin réelle du groupe, cinq secondes par défaut, dix minutes pour `stop_command`, et signale `command.still_running` s'il tourne encore.
+* Un programme qui ouvre sa propre session quitte le groupe : c'est ainsi qu'un service passe en arrière-plan, et Bezel ne l'attend pas.
+* Ne pas démarrer (plus de processus, plus de descripteurs) est une `CommandError` comme une autre.
 
-== Organisation visée
+== Organisation
 
 `bezel` est le client en ligne de commande.
 Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans le dépôt `aloli-crystal/acme`.
-
-[cols="1,3,1",options="header"]
-|===
-| Module | Rôle prévu | Lot
-
-| `Bezel::Provider` | Fournisseurs OVH, Gandi et Hetzner | L9
-|===
+Les fournisseurs OVH, Gandi et Hetzner restent à écrire (lot L9).
 
 == Décisions
 

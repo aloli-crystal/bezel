@@ -194,12 +194,15 @@ cli:
 
     Options :
   useless_option: "Erreur : %{option} n'a pas d'effet avec %{command}"
+  warning: "Attention : %{message}"
 command:
   failed: "%{program} a échoué (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret."
   not_found: "%{program} : programme absent ou non exécutable (un chemin absolu est obligatoire)"
   not_started: "%{program} : lancement impossible (%{reason})"
+  owner: "%{program} : programme refusé, car il appartient à %{owner}. Il doit appartenir à root ou à l'utilisateur qui lance Bezel"
+  permissions: "%{program} : programme refusé, car d'autres utilisateurs peuvent le modifier (droits %{mode}). Retirez ce droit : chmod go-w"
+  still_running: "%{program} n'a pas fini en %{seconds} s, et Bezel n'a pas pu l'arrêter (lancé par sudo ?) : il tourne peut-être encore"
   timeout: "%{program} : arrêté, car toujours en cours après %{seconds} secondes"
-  world_writable: "%{program} : programme modifiable par tous, refusé ; retirez ce droit (chmod o-w)"
 config:
   alias_without_dns: "%{path} : un alias DNS demande un solveur de type dns ou dns-hook, ce que « %{solver} » n'est pas"
   duplicate_certificate: "%{path} : un autre certificat a déjà « %{domain} » pour nom principal"
@@ -222,6 +225,8 @@ config:
   not_table: "%{path} : table attendue"
   not_tables: "%{path} : tableau de tables attendu, écrit [[%{path}]]"
   outside_zones: "%{path} : « %{domain} » n'est dans aucune des zones du solveur « %{solver} »"
+  owner: "%{path} appartient à %{owner}, qui pourrait changer les commandes exécutées par Bezel. Donnez-le à root ou à l'utilisateur qui lance Bezel"
+  permissions: "D'autres utilisateurs peuvent modifier %{path} (droits %{mode}), donc les commandes exécutées par Bezel. Retirez ce droit : chmod go-w"
   structure: "TOML invalide : une clé ou une table est définie deux fois"
   syntax: "TOML invalide, ligne %{line}, colonne %{column}"
   unknown_account: "%{path} : ce compte n'est pas défini dans [accounts]"
@@ -234,7 +239,6 @@ config:
   unreadable: "%{path} : lecture impossible (%{reason})"
   unsupported_version: "version : seule la version %{supported} du schéma est prise en charge"
   wildcard_without_dns: "%{path} : « %{domain} » demande un solveur de type dns ou dns-hook"
-  world_writable: "%{path} : fichier modifiable par tous, alors que ses commandes sont exécutées ; retirez ce droit (chmod o-w)"
 journal:
   account_created: "Compte « %{account} » créé : %{url}"
   account_found: "Compte « %{account} » retrouvé : %{url}"
@@ -286,9 +290,12 @@ solver:
   hook_failed: "Le script DNS %{program} (%{action}) a échoué pour « %{domain} » (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret : lancez-le à la main pour la voir."
   invalid_domain: "Nom de domaine invalide dans un défi : « %{domain} »"
   invalid_token: "L'autorité a envoyé un jeton de défi invalide"
+  nothing_listening: "Rien ne répondait sur le port %{port} avant stop_command. Bezel ne pourra pas vérifier que le service est revenu"
   outside_zones: "« %{domain} » n'est dans aucune des zones du solveur « %{solver} »"
   port_unavailable: "%{address}, port %{port} : écoute impossible (%{reason})"
+  provider_timeout: "%{provider} : pas de réponse pour « %{domain} » en %{seconds} s"
   service_down: "SERVICE ARRÊTÉ : Bezel n'a pas réussi à le relancer après la validation. Relancez-le vous-même : %{command}"
+  still_listening: "Un service répond encore sur le port %{port} après stop_command (%{addresses}). Il recevra la validation à la place de Bezel"
   symlink: "%{path} : lien symbolique refusé"
   webroot_failed: "%{path} : %{reason}"
 state:
@@ -316,6 +323,7 @@ store:
 vault:
   age_missing: "%{path} : programme age absent. Installez-le (`pkg install age`) ou donnez son chemin dans vault.age"
   ambiguous: "%{path} : la variable %{variable} a deux valeurs différentes"
+  directory: "D'autres utilisateurs peuvent remplacer les fichiers de %{path} (droits %{mode}). Retirez ce droit : chmod go-w"
   file_missing: "%{path} : coffre introuvable. Créez-le, ou donnez son chemin dans vault.file"
   identity_missing: "%{path} : identité age introuvable. Créez-la avec `age-keygen`, ou donnez son chemin dans vault.identity"
   invalid_identity: "%{path} : ce fichier ne contient pas une identité age (AGE-SECRET-KEY-…)"

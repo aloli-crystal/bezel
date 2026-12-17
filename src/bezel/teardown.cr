@@ -1,3 +1,4 @@
+require "c/signal"
 require "./error"
 
 module Bezel
@@ -35,7 +36,8 @@ module Bezel
     # *action* ne doit pas lever d'exception.
     #
     # Tant qu'un bloc est en cours, ce module tient les trois signaux ; il
-    # leur rend ensuite leur effet par défaut.
+    # leur rend ensuite leur effet par défaut. Un SIGHUP que Bezel ignorait à son
+    # lancement (`nohup`) reste ignoré.
     def self.ensure(action : ->, &)
       check
       guard = Guard.new(action)
@@ -60,7 +62,7 @@ module Bezel
     end
 
     private def self.trap : Nil
-      SIGNALS.each do |signal|
+      signals.each do |signal|
         signal.trap do
           next if interrupted?
           @@interrupted = true
@@ -81,7 +83,16 @@ module Bezel
     end
 
     private def self.release : Nil
-      SIGNALS.each(&.reset)
+      signals.each(&.reset)
+    end
+
+    private def self.signals : Array(Signal)
+      SIGNALS.reject { |signal| signal.hup? && ignored?(signal) }
+    end
+
+    private def self.ignored?(signal : Signal) : Bool
+      LibC.sigaction(signal, nil, out action) == 0 &&
+        action.sa_sigaction.pointer == LibC::SIG_IGN.pointer
     end
   end
 end

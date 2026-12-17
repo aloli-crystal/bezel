@@ -35,6 +35,13 @@ module Bezel
       write("error", name ? "#{error.message} name=#{name.inspect}" : error.message.to_s)
     end
 
+    # Ce qui mérite l'attention sans être un échec.
+    def warn(warning : Error, name : String) : Nil
+      text = Messages.t("cli.about", name: name, message: warning.localized)
+      print(@errors, Messages.t("cli.warning", message: text))
+      write("warning", "#{warning.message} name=#{name.inspect}")
+    end
+
     private def show(error : Error, name : String?) : Nil
       text = error.localized
       text = Messages.t("cli.about", name: name, message: text) if name

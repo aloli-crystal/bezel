@@ -141,6 +141,7 @@ end
 * `Bezel::Solvers.build(certificate, vault)` rend le solveur d'un certificat. Il sert à une seule émission.
 * Les défis d'une même commande sont donnés ensemble : le service n'est arrêté qu'une fois, et la propagation DNS n'est attendue qu'une fois.
 * Une liste d'erreurs non vide n'annule pas le certificat obtenu, mais impose un code de sortie d'erreur.
+* `report` reçoit chaque erreur du nettoyage dès qu'elle survient ; `warn` reçoit ce qui mérite l'attention sans être un échec. Une sortie fermée n'interrompt rien.
 
 [[propositions]]
 == Propositions à valider par l'opérateur

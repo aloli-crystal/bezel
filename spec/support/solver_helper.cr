@@ -1,3 +1,4 @@
+require "c/sys/resource"
 require "file_utils"
 require "socket"
 
@@ -19,4 +20,20 @@ def write_script(path : String, body : String) : String
   File.write(path, "#!/bin/sh\n#{body}\n")
   File.chmod(path, 0o755)
   path
+end
+
+lib LibC
+  fun spec_setrlimit = setrlimit(resource : Int, limit : Rlimit*) : Int
+end
+
+# Nombre maximal de processus de l'utilisateur.
+RLIMIT_NPROC = {{ flag?(:linux) ? 6 : 7 }}
+
+# Change une limite de ce processus, et rend l'ancienne valeur.
+def change_limit(resource : Int32, value : LibC::RlimT) : LibC::RlimT
+  LibC.getrlimit(resource, out limit)
+  old = limit.rlim_cur
+  limit.rlim_cur = {value, limit.rlim_max}.min
+  raise "setrlimit a échoué" if LibC.spec_setrlimit(resource, pointerof(limit)) != 0
+  old
 end

@@ -1,12 +1,9 @@
-require "system/user"
+require "c/fcntl"
 require "toml"
 require "./config"
 require "./error"
 require "./runner"
-
-lib LibC
-  fun geteuid : UidT
-end
+require "./trust"
 
 module Bezel
   # Identifiants des fournisseurs DNS et des comptes EAB, désignés par leur
@@ -100,8 +97,9 @@ module Bezel
 
     private def parse(text : String) : Hash(String, TOML::Type)
       TOML.parse_to_hash(text)
-    rescue TOML::ParseError
-      # Le message du parseur peut citer un secret.
+    rescue
+      # Le message du parseur peut citer un secret, et il ne lève pas que ses
+      # propres erreurs : un nombre trop grand, une date impossible.
       raise VaultError.new("vault.invalid_toml", path: @settings.file)
     end
 
@@ -111,9 +109,10 @@ module Bezel
       # ne dit pas qui a chiffré un fichier.
       path = File.expand_path(@settings.file)
       raise VaultError.new("vault.file_missing", path: path) unless File.exists?(path)
-      open(path) do |info|
-        check_owner(path, info) unless info.owner_id == "0"
-        check_mode(path, info, 0o022)
+      path = open(path) do |info|
+        check(path, info)
+        # age rouvre le fichier par son nom : que ce soit bien celui-ci.
+        File.realpath(path)
       end
       begin
         Runner.capture([program, "--decrypt", "--identity", "-", path], identity, timeout: TIMEOUT)
@@ -127,8 +126,7 @@ module Bezel
       path = @settings.identity
       raise VaultError.new("vault.identity_missing", path: path) unless File.exists?(path)
       text = open(path) do |info, file|
-        check_owner(path, info)
-        check_mode(path, info, 0o077)
+        check(path, info, 0o077, root: false)
         file.gets_to_end
       end
       keys = text.lines.map(&.strip).reject { |line| line.empty? || line.starts_with?('#') }
@@ -139,24 +137,37 @@ module Bezel
     end
 
     # Ouvre un fichier ordinaire, et donne au bloc les droits du fichier
-    # réellement ouvert.
+    # réellement ouvert. Qui peut écrire dans son répertoire peut le remplacer
+    # entre ce contrôle et l'usage du fichier : ce répertoire est contrôlé
+    # aussi.
     private def open(path : String, &)
-      info = File.info?(path)
-      raise VaultError.new("vault.not_file", path: path) unless info && info.type.file? && info.size <= MAX_SIZE
-      File.open(path) { |file| yield file.info, file }
+      {path, File.realpath(path)}.each { |name| refuse(Trust.directory_problem(name), directory: true) }
+      # Sans O_NONBLOCK, un tube nommé bloquerait Bezel.
+      fd = LibC.open(path, LibC::O_RDONLY | LibC::O_NONBLOCK | LibC::O_CLOEXEC)
+      raise IO::Error.from_errno("open") if fd < 0
+      file = IO::FileDescriptor.new(handle: fd)
+      begin
+        info = file.info
+        raise VaultError.new("vault.not_file", path: path) unless info.type.file? && info.size <= MAX_SIZE
+        yield info, file
+      ensure
+        file.close
+      end
     rescue ex : IO::Error
       raise VaultError.new("vault.unreadable", path: path, reason: ex.os_error.try(&.message))
     end
 
-    private def check_owner(path : String, info : File::Info) : Nil
-      return if info.owner_id == LibC.geteuid.to_s
-      owner = System::User.find_by?(id: info.owner_id).try(&.username) || info.owner_id
-      raise VaultError.new("vault.owner", path: path, owner: owner)
+    private def check(path : String, info : File::Info, forbidden : Int32 = Trust::WRITABLE, root : Bool = true) : Nil
+      refuse(Trust.problem(path, info, forbidden, root))
     end
 
-    private def check_mode(path : String, info : File::Info, forbidden : Int32) : Nil
-      return if info.permissions.value & forbidden == 0
-      raise VaultError.new("vault.permissions", path: path, mode: info.permissions.value.to_s(8, precision: 4))
+    private def refuse(problem : Trust::Problem?, directory : Bool = false) : Nil
+      return unless problem
+      if owner = problem.owner
+        raise VaultError.new("vault.owner", path: problem.path, owner: owner)
+      end
+      raise VaultError.new("vault.directory", path: problem.path, mode: problem.mode) if directory
+      raise VaultError.new("vault.permissions", path: problem.path, mode: problem.mode)
     end
 
     # Chemin de `age`. Ce programme reçoit l'identité : seuls root et
@@ -165,8 +176,7 @@ module Bezel
       path = @settings.age || AGE_PATHS.find { |candidate| File.exists?(candidate) }
       info = path.try { |candidate| File.info?(candidate) }
       raise VaultError.new("vault.age_missing", path: path || AGE_PATHS.first) unless path && info
-      check_owner(path, info) unless info.owner_id == "0"
-      check_mode(path, info, 0o022)
+      check(path, info)
       path
     end
   end

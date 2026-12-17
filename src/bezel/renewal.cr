@@ -133,6 +133,7 @@ module Bezel
       authority.ordered = false
       failures = begin
         check_aliases(certificate)
+        {certificate.pre_hook, certificate.post_hook}.each { |command| Runner.check(command) if command }
         with_hooks(certificate) { obtain(certificate, authority) }
       rescue ex
         error = Renewal.wrap(ex)
@@ -158,6 +159,7 @@ module Bezel
     private def obtain(certificate : Config::Certificate, authority : Authority) : Array(Error)
       solver = Solvers.build(certificate, @vault)
       solver.report = ->(error : Error) { @journal.error(error, certificate.name) }
+      solver.warn = ->(warning : Error) { @journal.warn(warning, certificate.name) }
       # Un identifiant absent se découvre avant de contacter l'autorité.
       solver.preflight
       key = Acme::Crypto::Key.generate
@@ -255,16 +257,32 @@ module Bezel
         @journal.info("preview.issue", name: name, reason: reason(situation))
         describe_request(certificate)
         check_aliases(certificate)
-        return Outcome::Done
+        return check_commands(certificate)
       end
       if situation.undeployed?
         @journal.info("preview.deploy", name: name)
         command("deploy_hook", certificate.deploy_hook)
         command("reload", certificate.reload)
-        return Outcome::Done
+        return check_commands(certificate)
       end
       unchanged(situation)
       Outcome::Unchanged
+    end
+
+    # Signale dès la simulation les programmes que Bezel refusera de lancer.
+    private def check_commands(certificate : Config::Certificate) : Outcome
+      commands = [certificate.pre_hook, certificate.post_hook, certificate.deploy_hook, certificate.reload]
+      case solver = certificate.solver
+      when Config::Standalone then commands << solver.stop_command << solver.start_command
+      when Config::DnsHook    then commands << solver.present_command << solver.cleanup_command
+      end
+      commands.compact.uniq!(&.first).reduce(Outcome::Done) do |outcome, command|
+        Runner.check(command)
+        outcome
+      rescue ex : CommandError
+        @journal.error(ex, certificate.name)
+        Outcome::Failed
+      end
     end
 
     private def describe_request(certificate : Config::Certificate) : Nil

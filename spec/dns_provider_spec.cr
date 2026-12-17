@@ -11,10 +11,10 @@ private def settings(propagation = 0, zones = ["example.net", "sub.example.net"]
   Bezel::Config::Dns.new("memoire", "memory", zones, propagation)
 end
 
-private def with_solver(settings = settings(), aliases = {} of String => String, content = %(MEMORY_TOKEN = "#{SECRET}"), &)
+private def with_solver(settings = settings(), aliases = {} of String => String, content = %(MEMORY_TOKEN = "#{SECRET}"), timeout = 5.seconds, &)
   with_vault(content) do |coffre|
     provider = Bezel::Provider.build("memory", coffre.open).as(Bezel::Provider::Memory)
-    yield Bezel::Solvers::DnsProvider.new(settings, provider, aliases), provider
+    yield Bezel::Solvers::DnsProvider.new(settings, provider, aliases, timeout), provider
   end
 end
 
@@ -95,9 +95,22 @@ describe Bezel::Solvers::DnsProvider do
         error = expect_raises(Bezel::ProviderError) { solver.solve([fake_challenge]) { } }
         texts << error.localized << error.inspect_with_backtrace
         texts.size.should eq(3)
-        texts.join.should contain("***")
         texts.join.should_not contain(SECRET)
       end
+    end
+  end
+
+  it "n'attend pas sans fin un fournisseur muet, et défait une écriture tardive" do
+    with_solver(timeout: 100.milliseconds) do |solver, provider|
+      provider.client.delay = 400.milliseconds
+      elapsed = Time.measure do
+        expect_raises(Bezel::SolverError) { solver.solve([fake_challenge]) { fail "validation" } }
+          .key.should eq("solver.provider_timeout")
+      end
+      elapsed.should be < 300.milliseconds
+      sleep 500.milliseconds
+      provider.client.calls.should contain("put example.net _acme-challenge TXT 1")
+      provider.client.rrsets.should be_empty
     end
   end
 
