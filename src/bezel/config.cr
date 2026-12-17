@@ -27,6 +27,22 @@ module Bezel
     # Programme et arguments, exécutés sans interpréteur de commandes.
     alias Command = Array(String)
 
+    # Où lire les identifiants. Sans table `[vault]`, un coffre age aux
+    # emplacements par défaut. `environment` les prend dans l'environnement
+    # de Bezel, seulement si la configuration le demande.
+    record Vault,
+      file : String = "/usr/local/etc/bezel/credentials.toml.age",
+      identity : String = "/usr/local/etc/bezel/identity",
+      age : String? = nil,
+      environment : Bool = false do
+      # Valeurs admises pour `source` dans la table `[vault]`.
+      SOURCES = {"age", "environment"}
+
+      def environment? : Bool
+        environment
+      end
+    end
+
     # Noms des variables qui portent les identifiants EAB.
     record Eab, kid_env : String, hmac_key_env : String
 
@@ -136,6 +152,7 @@ module Bezel
       end
     end
 
+    getter vault : Vault
     getter accounts : Hash(String, Account)
     getter solvers : Hash(String, SolverSettings)
     getter certificates : Array(Certificate)
@@ -166,7 +183,8 @@ module Bezel
       if root.integer("version", FORMAT, 1..Int32::MAX) != FORMAT
         raise ConfigError.new("config.unsupported_version", supported: FORMAT)
       end
-      root.allow("version", "accounts", "solvers", "certificates")
+      root.allow("version", "vault", "accounts", "solvers", "certificates")
+      @vault = root.table?("vault").try { |table| read_vault(table) } || Vault.new
       @accounts = root.named_tables("accounts").map { |name, table| {name, read_account(name, table)} }.to_h
       @solvers = root.named_tables("solvers").map { |name, table| {name, read_solver(name, table)} }.to_h
       @certificates = [] of Certificate
@@ -182,6 +200,24 @@ module Bezel
     # Certificat dont le nom principal est *name*.
     def certificate(name : String) : Certificate?
       certificates.find { |certificate| certificate.name == name }
+    end
+
+    private def read_vault(table : Table) : Vault
+      case table.string?("source") || "age"
+      when "age"
+        table.allow("source", "file", "identity", "age")
+        defaults = Vault.new
+        Vault.new(
+          file: table.absolute_path?("file") || defaults.file,
+          identity: table.absolute_path?("identity") || defaults.identity,
+          age: table.absolute_path?("age"),
+        )
+      when "environment"
+        table.allow("source")
+        Vault.new(environment: true)
+      else
+        raise ConfigError.new("config.unknown_source", path: table.at("source"), known: Vault::SOURCES.join(", "))
+      end
     end
 
     private def read_account(name : String, table : Table) : Account

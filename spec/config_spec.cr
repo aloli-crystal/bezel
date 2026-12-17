@@ -135,6 +135,19 @@ describe Bezel::Config do
     expect_config_error("config.unsupported_version") { parse("version = 2\nnouveau = 1") }
   end
 
+  it "lit la table vault, et a des valeurs par défaut" do
+    defaults = parse("").vault
+    defaults.file.should eq("/usr/local/etc/bezel/credentials.toml.age")
+    defaults.identity.should eq("/usr/local/etc/bezel/identity")
+    defaults.environment?.should be_false
+    vault = parse(%([vault]\nfile = "/a.toml.age"\nidentity = "/b"\nage = "/c")).vault
+    {vault.file, vault.identity, vault.age}.should eq({"/a.toml.age", "/b", "/c"})
+    parse(%([vault]\nsource = "environment")).vault.environment?.should be_true
+    expect_config_error("config.unknown_key", "vault.file") { parse(%([vault]\nsource = "environment"\nfile = "/a")) }
+    expect_config_error("config.unknown_source", "vault.source") { parse(%([vault]\nsource = "env")) }
+    expect_config_error("config.not_absolute", "vault.identity") { parse(%([vault]\nidentity = "~/identity")) }
+  end
+
   it "refuse un compte invalide" do
     ["http://example.org/", "https:///x", "example.org", "https://a b/", "https://user@example.org/"].each do |url|
       expect_config_error("config.invalid_directory") { parse(%([accounts.x]\ndirectory = "#{url}")) }

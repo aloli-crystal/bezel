@@ -88,10 +88,14 @@ class Bezel::Config
     end
 
     # Chemin absolu.
-    def absolute_path(key : String) : String
-      value = string(key)
-      return value if value.starts_with?('/')
+    def absolute_path?(key : String) : String?
+      value = string?(key)
+      return value if value.nil? || value.starts_with?('/')
       raise ConfigError.new("config.not_absolute", path: at(key))
+    end
+
+    def absolute_path(key : String) : String
+      absolute_path?(key) || missing(key)
     end
 
     # Nom d'une variable du coffre, jamais la valeur elle-même.

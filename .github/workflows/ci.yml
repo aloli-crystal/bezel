@@ -33,6 +33,9 @@ jobs:
       - name: Install dependencies
         run: shards install
 
+      - name: Install age
+        run: apt-get update && apt-get install -y age
+
       # Le formateur peut changer d'une version de Crystal à l'autre :
       # seule la version de référence fait foi.
       - name: Format check
@@ -64,6 +67,9 @@ jobs:
 
       - name: Install dependencies
         run: shards install
+
+      - name: Install age
+        run: brew install age
 
       - name: Format check
         run: crystal tool format --check src/ spec/

@@ -8,6 +8,22 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.5 — 2026-12-17
+
+Lot L6b : coffre des identifiants.
+
+=== Ajouté
+
+* `Bezel::Vault` : lecture des identifiants dans un coffre TOML chiffré
+  avec `age`, au format des coffres de Beryl, avec l'identité propre au
+  serveur. Le coffre n'est ouvert qu'à la première demande.
+* Table facultative `[vault]` : `source`, `file`, `identity` et `age`.
+  `source = "environment"` lit les identifiants dans l'environnement.
+* Contrôle du propriétaire et des droits de l'identité, du coffre et du
+  programme `age`.
+
+Le shard `secrets` n'est pas ajouté : voir `ARCHITECTURE.adoc`.
+
 == v0.1.4 — 2026-12-17
 
 Lot L7 : solveurs HTTP-01.

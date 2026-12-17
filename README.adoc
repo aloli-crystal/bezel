@@ -9,7 +9,7 @@ WARNING: Bezel is under construction and cannot issue certificates yet.
 
 == Status
 
-What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, and the HTTP-01 solvers (webroot and standalone), which the command line does not use yet.
+What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, the credential vault, and the HTTP-01 solvers (webroot and standalone), which the command line does not use yet.
 The `bezel` command can print a configuration example and check your configuration.
 
 What is planned, in order:
@@ -58,6 +58,35 @@ Bezel reads `/usr/local/etc/bezel/bezel.toml`, or the file given with `-c`.
 link:examples/bezel.toml[`examples/bezel.toml`] describes every setting (comments in French).
 The file never contains a secret, only names of vault variables.
 
+=== Credentials
+
+The credentials of DNS providers and EAB accounts are in a vault encrypted with `age` (package `age`).
+Each server has its own identity and a small vault, encrypted for you and for that server.
+
+On the server, as root, create the identity, give it to the user that runs Bezel (`acme` here) and note the public key it prints:
+
+[source,shell]
+----
+age-keygen -o /usr/local/etc/bezel/identity && chown acme /usr/local/etc/bezel/identity
+----
+
+On your workstation, write the variables in a TOML file, for example:
+
+[source,toml]
+----
+[gandi]
+GANDI_PAT = "your token"
+----
+
+Encrypt it for both public keys, copy `credentials.toml.age` to `/usr/local/etc/bezel/`, then delete the plain text file:
+
+[source,shell]
+----
+age -a -r SERVER_PUBLIC_KEY -r YOUR_PUBLIC_KEY -o credentials.toml.age credentials.toml
+----
+
+`age` refuses to mix classic keys (`age1…`) and post-quantum keys (`age1pq1…`) in the same file: both keys must be of the same kind.
+
 === State
 
 Keys and certificates are stored in `/var/db/acme/bezel`.
@@ -93,6 +122,8 @@ crystal tool format --check src/ spec/
 crystal spec --error-on-warnings
 crystal run lib/ameba/bin/ameba.cr -- src spec
 ----
+
+The specs need the `age` program.
 
 The default branch is `production`.
 The version number is only written in `shard.yml`.

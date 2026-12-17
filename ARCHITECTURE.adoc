@@ -10,7 +10,7 @@ Il est court à ce stade et se complète lot par lot.
 
 == État actuel
 
-Le socle, les messages, la configuration, le stockage et les solveurs HTTP-01 existent :
+Le socle, les messages, la configuration, le stockage, le coffre et les solveurs HTTP-01 existent :
 
 [source]
 ----
@@ -27,6 +27,7 @@ src/bezel/store/      accès aux fichiers, descriptions en JSON
 examples/bezel.toml   exemple de configuration, embarqué pour `bezel sample`
 src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
 src/bezel/teardown.cr actions exécutées quoi qu'il arrive, signaux compris
+src/bezel/vault.cr    identifiants lus dans le coffre age
 src/bezel/version.cr  version, lue dans shard.yml à la compilation
 src/cli.cr            ligne de commande : aide, version, `check` et `sample`
 ----
@@ -87,6 +88,28 @@ Chaque répertoire de Bezel doit appartenir à l'utilisateur courant et n'être 
 Le répertoire d'état lui-même peut être un lien posé par l'administrateur, mais il doit appartenir à l'utilisateur courant et ne pas être modifiable par tous.
 Une commande lancée en root est donc refusée si l'état appartient à `acme`, au lieu d'y laisser des fichiers illisibles pour `acme`.
 
+== Coffre des identifiants
+
+`Vault#fetch("GANDI_PAT")` rend la valeur d'une variable.
+Le contenu du coffre est celui des coffres de Beryl : des tables de variables, dont le nom de table ne compte pas.
+Une variable présente dans deux tables avec deux valeurs est refusée plutôt que choisie au hasard.
+
+* Le coffre n'est ouvert qu'à la première demande, une seule fois.
+* Une valeur ne sort que par `fetch` et `fetch?`. `inspect`, les erreurs et le journal ne la montrent pas.
+* `age` est appelé par un chemin absolu, jamais cherché dans le `PATH`. Il reçoit l'identité sur son entrée standard.
+* L'identité appartient à l'utilisateur courant, en 0600 ou moins. Le coffre et le programme `age` appartiennent à root ou à cet utilisateur, et eux seuls peuvent les modifier : `age` ne dit pas qui a chiffré un fichier.
+* Une identité de greffon (`AGE-PLUGIN-…`) est refusée, car `age` chercherait un autre programme dans le `PATH`.
+
+*Pourquoi pas le shard `secrets` ?*
+Les fichiers sont compatibles, mais son déchiffrement (version 0.5.9) convient mal à un serveur :
+
+* il recopie l'identité dans un fichier temporaire, créé avec les droits par défaut avant de passer en 0600 ;
+* il cherche `age` dans le `PATH`, sauf variable d'environnement ;
+* il choisit l'identité dans le Trousseau ou dans `~/.config/secrets`, sans chemin réglable, et le chargement du shard entier lit `HOME`, qui peut manquer dans une tâche planifiée ;
+* il apporte deux autres shards, sans usage ici.
+
+Si `secrets` sait un jour lire un coffre avec un chemin d'identité et un chemin de programme donnés, seul `Vault#decrypt` est à changer.
+
 == Solveurs
 
 Une émission appelle `Solver#solve` avec tous les défis de la commande et un bloc qui demande la validation.
@@ -128,7 +151,6 @@ Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans
 |===
 | Module | Rôle prévu | Lot
 
-| `Bezel::Vault` | Lecture des identifiants dans le coffre `age` | L6b
 | `Bezel::Solvers` | Solveurs de défi DNS-01 | L8c, L8
 | `Bezel::Provider` | DSL et registre des fournisseurs DNS | L8c, L9
 | `Bezel::Renewal` | Seuil, décalage aléatoire, hook de déploiement | L10

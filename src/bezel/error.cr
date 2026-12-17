@@ -37,6 +37,10 @@ module Bezel
   class CommandError < Error
   end
 
+  # Identifiant introuvable : coffre, identité ou variable.
+  class VaultError < Error
+  end
+
   # Preuve d'un défi impossible à publier ou à retirer.
   class SolverError < Error
   end

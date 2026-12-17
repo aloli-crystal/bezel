@@ -12,6 +12,22 @@
 version = 1
 
 # ---------------------------------------------------------------------------
+# Coffre des identifiants : un fichier TOML chiffré avec `age`, ouvert avec
+# l'identité propre à ce serveur. Table facultative ; voici les valeurs par
+# défaut. Le coffre n'est lu que si un compte ou un solveur en a besoin.
+# ---------------------------------------------------------------------------
+
+#[vault]
+#source = "age"
+#file = "/usr/local/etc/bezel/credentials.toml.age"
+# Clé privée du serveur : droits 0600, à l'utilisateur qui exécute Bezel.
+#identity = "/usr/local/etc/bezel/identity"
+#age = "/usr/local/bin/age"
+#
+# Si vos identifiants arrivent déjà par l'environnement de Bezel, cette
+# table contient seulement : source = "environment"
+
+# ---------------------------------------------------------------------------
 # Comptes : un par autorité de certification. Le nom est libre (minuscules,
 # chiffres et tirets).
 # ---------------------------------------------------------------------------

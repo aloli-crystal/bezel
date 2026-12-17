@@ -10,7 +10,7 @@ WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, et les solveurs HTTP-01 (webroot et standalone), que la ligne de commande n'utilise pas encore.
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, le coffre des identifiants, et les solveurs HTTP-01 (webroot et standalone), que la ligne de commande n'utilise pas encore.
 La commande `bezel` sait afficher un exemple de configuration et vérifier la vôtre.
 
 Ce qui est prévu, dans l'ordre :
@@ -59,6 +59,35 @@ Bezel lit `/usr/local/etc/bezel/bezel.toml`, ou le fichier donné avec `-c`.
 link:examples/bezel.toml[`examples/bezel.toml`] décrit tous les réglages.
 Ce fichier ne contient jamais de secret, seulement des noms de variables du coffre.
 
+=== Identifiants
+
+Les identifiants des fournisseurs DNS et des comptes EAB sont dans un coffre chiffré avec `age` (paquet `age`).
+Chaque serveur a sa propre identité et un petit coffre, chiffré pour vous et pour ce serveur.
+
+Sur le serveur, en root, créez l'identité, donnez-la à l'utilisateur qui exécute Bezel (ici `acme`) et notez la clé publique affichée :
+
+[source,shell]
+----
+age-keygen -o /usr/local/etc/bezel/identity && chown acme /usr/local/etc/bezel/identity
+----
+
+Sur votre poste, écrivez les variables dans un fichier TOML, par exemple :
+
+[source,toml]
+----
+[gandi]
+GANDI_PAT = "votre jeton"
+----
+
+Chiffrez-le pour les deux clés publiques, déposez `credentials.toml.age` dans `/usr/local/etc/bezel/`, puis supprimez le fichier en clair :
+
+[source,shell]
+----
+age -a -r CLE_PUBLIQUE_DU_SERVEUR -r VOTRE_CLE_PUBLIQUE -o credentials.toml.age credentials.toml
+----
+
+`age` refuse de mélanger des clés classiques (`age1…`) et post-quantiques (`age1pq1…`) dans un même fichier : les deux clés doivent être du même type.
+
 === État
 
 Les clés et les certificats sont dans `/var/db/acme/bezel`.
@@ -94,6 +123,8 @@ crystal tool format --check src/ spec/
 crystal spec --error-on-warnings
 crystal run lib/ameba/bin/ameba.cr -- src spec
 ----
+
+Les specs ont besoin du programme `age`.
 
 La branche par défaut est `production`.
 Le numéro de version n'est écrit que dans `shard.yml`.

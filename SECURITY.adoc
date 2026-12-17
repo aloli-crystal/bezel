@@ -6,13 +6,20 @@
 == Current state
 
 Bezel is under construction.
-It does not issue certificates or read credentials yet.
+It does not issue certificates yet.
 The configuration and the storage of keys exist, and are described, in French, in link:ARCHITECTURE.adoc[`ARCHITECTURE.adoc`].
 Do not rely on it to manage certificates.
 
 The planned security design (file permissions, credential vault, hooks, privileges) is described, in French, in the link:docs/bezel-plan-de-portage.adoc[porting plan].
 It is a plan, not a guarantee.
 This document will be completed as each part is implemented, and by the hardening work package (L11).
+
+== Credentials
+
+* Credentials are read from a vault encrypted with `age`, opened only when needed. They never appear in command arguments, messages or logs.
+* The server identity must belong to the user running Bezel, with permissions 0600 or stricter.
+* The vault protects credentials at rest (backups, copies). It does not protect against someone who controls the account running Bezel, or root.
+* Give each server its own identity and a small vault that holds only what Bezel needs.
 
 == External programs and challenge files
 
