@@ -1,5 +1,9 @@
 version: 2.0
 shards:
+  acme:
+    git: https://github.com/aloli-crystal/acme.git
+    version: 0.1.7+git.commit.c89e3ed1367d26abd78664047bf0dcf8645bfb30
+
   ameba:
     git: https://github.com/crystal-ameba/ameba.git
     version: 1.7.0

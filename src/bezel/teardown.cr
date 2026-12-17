@@ -45,8 +45,12 @@ module Bezel
         yield
       ensure
         guard.run
+        # Après un signal, `trap` finit les autres gardes et termine le
+        # processus avec le bon code. Le programme ne doit ni continuer (il
+        # déploierait un certificat pendant l'arrêt), ni sortir avant lui.
+        sleep if interrupted?
         @@guards.delete(guard)
-        release if @@guards.empty? && !interrupted?
+        release if @@guards.empty?
       end
     end
 
@@ -60,10 +64,20 @@ module Bezel
         signal.trap do
           next if interrupted?
           @@interrupted = true
-          @@guards.reverse.each(&.run)
-          exit 128 + signal.value
+          begin
+            @@guards.reverse.each { |guard| attempt(guard) }
+          ensure
+            exit 128 + signal.value
+          end
         end
       end
+    end
+
+    # Un nettoyage en échec n'empêche ni les suivants, ni l'arrêt. Son action
+    # a déjà signalé ses erreurs.
+    private def self.attempt(guard : Guard) : Nil
+      guard.run
+    rescue
     end
 
     private def self.release : Nil

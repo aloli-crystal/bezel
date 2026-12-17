@@ -5,14 +5,18 @@
 
 == Current state
 
-Bezel is under construction.
-It does not issue certificates yet.
-The configuration and the storage of keys exist, and are described, in French, in link:ARCHITECTURE.adoc[`ARCHITECTURE.adoc`].
-Do not rely on it to manage certificates.
+Bezel issues, renews and deploys certificates.
+It has only been tested against Pebble, and has not been audited.
+The design is described, in French, in link:ARCHITECTURE.adoc[`ARCHITECTURE.adoc`] and in the link:docs/bezel-plan-de-portage.adoc[porting plan].
+This document will be completed by the hardening work package (L11).
 
-The planned security design (file permissions, credential vault, hooks, privileges) is described, in French, in the link:docs/bezel-plan-de-portage.adoc[porting plan].
-It is a plan, not a guarantee.
-This document will be completed as each part is implemented, and by the hardening work package (L11).
+== Certificate authority
+
+* The certificate of the authority is always verified. `ca_file` adds roots for one account; it does not disable the verification.
+* Text sent by the authority (explanations, URLs) is shown as data: control characters are escaped, and its length is limited.
+* Bezel only answers challenges for the domains it ordered.
+* Account keys and certificate keys are distinct. A new certificate key is created for every certificate.
+* The log contains domain names, account URLs and errors, never a key or a credential.
 
 == Credentials
 

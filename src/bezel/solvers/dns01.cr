@@ -1,5 +1,4 @@
-require "base64"
-require "digest/sha256"
+require "acme"
 require "../domain"
 require "../solver"
 
@@ -17,11 +16,9 @@ module Bezel::Solvers
     def initialize(@propagation : Time::Span, @aliases : Hash(String, String))
     end
 
-    # Valeur du TXT : condensé SHA-256 de la key authorization, en base64url
-    # sans `=`. Seul endroit où elle est calculée ; le lot L10 la remplace
-    # par `Acme::Challenge.dns01_value`.
+    # Valeur du TXT, calculée par la bibliothèque `acme`.
     def self.txt_value(key_authorization : String) : String
-      Base64.urlsafe_encode(Digest::SHA256.digest(key_authorization), padding: false)
+      Acme::Challenge.dns01_value(key_authorization)
     end
 
     # Domaine sous lequel écrire la preuve de *domain* : son alias ou

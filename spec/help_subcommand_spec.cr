@@ -62,7 +62,9 @@ describe "bezel (ligne de commande)" do
     end
   end
 
-  {"check" => "check", "c" => "check", "providers" => "providers", "p" => "providers", "sample" => "sample", "s" => "sample"}.each do |topic, command|
+  {"check" => "check", "c" => "check", "issue" => "issue", "i" => "issue", "list" => "list", "l" => "list",
+   "providers" => "providers", "p" => "providers", "register" => "register", "rg" => "register",
+   "renew" => "renew", "r" => "renew", "sample" => "sample", "s" => "sample"}.each do |topic, command|
     it "`help #{topic}` décrit la sous-commande" do
       code, out_text, _ = run_cli(["help", topic])
       code.should eq(0)
@@ -81,6 +83,67 @@ describe "bezel (ligne de commande)" do
     code, _, err_text = run_cli(["check", "foobar"])
     code.should eq(1)
     err_text.should contain("argument inattendu « foobar »")
+  end
+
+  it "toute option longue a une forme courte" do
+    options = run_cli(["help"])[1].lines.select(&.matches?(/\A    -/))
+    options.size.should eq(10)
+    options.reject(&.matches?(/\A    -\w( \w+)?, --/)).should be_empty
+  end
+
+  describe "issue, renew, register et list" do
+    it "refusent une option sans effet, un nom inconnu ou manquant" do
+      with_tmpdir do |dir|
+        path = File.join(dir, "bezel.toml")
+        File.write(path, <<-TOML)
+          [accounts.le]
+          directory = "https://acme.invalid/directory"
+          [solvers.web]
+          type = "webroot"
+          webroot = "/nonexistent"
+          [[certificates]]
+          domains = ["example.net"]
+          account = "le"
+          solver = "web"
+          TOML
+        common = ["-c", path, "-s", dir]
+        {
+          ["list", "--apply"]             => "--apply n'a pas d'effet avec list",
+          ["issue", "example.net", "-r5"] => "--random-delay n'a pas d'effet avec issue",
+          ["register", "--force"]         => "--force n'a pas d'effet avec register",
+          ["renew", "-r", "demain"]       => "de 0 à 86400",
+          ["issue"]                       => "nommez au moins un certificat",
+          ["renew", "--force"]            => "nommez au moins un certificat",
+          ["renew", "autre.example.net"]  => "(connus : example.net)",
+          ["register", "autre"]           => "(connus : le)",
+        }.each do |args, message|
+          code, out_text, err_text = run_cli(args + common)
+          code.should eq(1)
+          out_text.should be_empty
+          err_text.should contain(message)
+        end
+
+        # La simulation prévient que les conditions ne sont pas acceptées.
+        code, out_text, err_text = run_cli(["r", "-l", File.join(dir, "log")] + common)
+        code.should eq(0)
+        out_text.should contain("accept_terms")
+        err_text.should be_empty
+        run_cli(["rg"] + common)[0].should eq(0)
+        Dir.children(dir).should eq(["bezel.toml"])
+
+        run_cli(["l"] + common)[1].should contain("absent")
+        JSON.parse(run_cli(["l", "-j"] + common)[1])[0]["state"].should eq("absent")
+      end
+    end
+
+    it "sans certificat, il n'y a rien à faire" do
+      with_tmpdir do |dir|
+        path = File.join(dir, "bezel.toml")
+        File.write(path, "")
+        run_cli(["renew", "--apply", "-c", path, "-s", dir])[0].should eq(2)
+        run_cli(["list", "--json", "-c", path, "-s", dir]).should eq({0, "[]\n", ""})
+      end
+    end
   end
 
   describe "check" do

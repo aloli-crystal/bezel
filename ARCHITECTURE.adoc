@@ -10,19 +10,24 @@ Il est court à ce stade et se complète lot par lot.
 
 == État actuel
 
-Le socle, les messages, la configuration, le stockage, le coffre, les solveurs et le socle des fournisseurs DNS existent :
+Bezel émet, renouvelle et déploie des certificats. Les fournisseurs DNS intégrés, la révocation et ARI restent à écrire.
 
 [source]
 ----
 src/bezel.cr          module Bezel
+src/bezel/authority.cr compte auprès d'une autorité, émission, reprises
 src/bezel/config.cr   configuration TOML : schéma et validation
 src/bezel/dns_entry.cr enregistrement DNS, guillemets des TXT
 src/bezel/domain.cr   validation des noms de domaine
 src/bezel/error.cr    erreurs typées : une clé de message et ses paramètres
+src/bezel/inventory.cr liste des certificats, en texte et en JSON
+src/bezel/journal.cr  affichage et fichier de journal
 src/bezel/messages.cr couche de messages
 src/bezel/provider.cr registre des fournisseurs DNS
 src/bezel/provider/   base, capacité Dns, puis un fichier par fournisseur
+src/bezel/renewal.cr  émission, hooks, déploiement, délais après un échec
 src/bezel/runner.cr   exécution des programmes externes
+src/bezel/situation.cr état d'un certificat comparé à la configuration
 src/bezel/solver.cr   classe abstraite des solveurs, cycle de vie d'une émission
 src/bezel/solvers.cr  choix du solveur d'un certificat
 src/bezel/solvers/    un fichier par solveur
@@ -34,15 +39,16 @@ src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
 src/bezel/teardown.cr actions exécutées quoi qu'il arrive, signaux compris
 src/bezel/vault.cr    identifiants lus dans le coffre age
 src/bezel/version.cr  version, lue dans shard.yml à la compilation
-src/cli.cr            ligne de commande : aide, version, `check`, `providers` et `sample`
+src/cli.cr            ligne de commande : options, sous-commandes, codes de sortie
+spec/integration/     scénarios face à Pebble, avec le vrai programme
 ----
 
 == Messages
 
 Un texte destiné à l'utilisateur s'écrit d'abord dans `src/bezel/locales/fr.yml`, puis dans `en.yml`, et s'affiche avec `Messages.t("clé.à.points", nom: valeur)`.
 
-* La clé est écrite en toutes lettres dans l'appel : `spec/messages_locales_spec.cr` vérifie qu'elle existe, qu'aucune clé n'est orpheline et qu'aucun texte n'est en dur dans le code. Les clés passées à `ConfigError.new` et `StoreError.new` sont contrôlées de la même façon.
-* `Messages.acme_error(code, params)` traduit une erreur du shard `acme`, avec les clés `acme.<code>`. Un code sans traduction donne un message générique qui cite le code.
+* La clé est écrite en toutes lettres dans l'appel : `spec/messages_locales_spec.cr` vérifie qu'elle existe, qu'aucune clé n'est orpheline et qu'aucun texte n'est en dur dans le code. Les clés passées à `ConfigError.new` et `StoreError.new` sont contrôlées de la même façon, comme celles de `journal.info`.
+* `Messages.acme_error(code, params)` traduit une erreur du shard `acme`, avec les clés `acme.<code>`. Un code sans traduction donne un message générique qui cite le code. `spec/acme_messages_spec.cr` lit les sources du shard et échoue si un de ses codes n'est pas traduit.
 * `Messages.translate(clé, params)` sert quand la clé est déjà dans un objet, par exemple une erreur typée.
 * Les caractères de contrôle des paramètres sont remplacés à l'affichage, car certains viennent du réseau.
 * Le journal écrit la clé et les paramètres, pas le texte traduit.
@@ -68,6 +74,7 @@ Le schéma est décrit, réglage par réglage, dans link:examples/bezel.toml[`ex
   lock                                   verrou (flock)
   accounts/<compte>/account.key          clé privée du compte
   accounts/<compte>/account.json         URL du compte, autorité, contacts
+  certs/<domaine>/status.json            génération déployée, dernier échec
   certs/<domaine>/current                lien vers generations/<id>
   certs/<domaine>/generations/<id>/      fullchain.pem, privkey.pem, certificate.json
 ----
@@ -142,7 +149,7 @@ Un échec de `stop_command` n'arrête pas l'émission si le port est libre, car 
 Un domaine et son wildcard demandent deux valeurs sur le même nom : `cleanup` retire une valeur, jamais tout le rrset.
 Seules les zones de la configuration sont modifiées, et la plus précise est choisie.
 Les identifiants sont lus avant la première écriture.
-La valeur du TXT n'est calculée que par `Dns01.txt_value`.
+La valeur du TXT est calculée par la bibliothèque `acme`.
 
 *Scripts DNS.*
 Le script reçoit `BEZEL_ACTION`, `BEZEL_DOMAIN`, `BEZEL_RECORD_NAME` et `BEZEL_RECORD_VALUE`, et deux arguments ajoutés à la commande : le nom de l'enregistrement, puis sa valeur.
@@ -152,6 +159,40 @@ Il a dix minutes ; un échec donne son code de sortie, jamais ses sorties.
 *Alias DNS.*
 Les deux solveurs DNS écrivent sous le domaine visé par l'alias, s'il y en a un.
 Le contrôle du CNAME et la validation de bout en bout relèvent du lot L8b.
+
+== Émission et renouvellement
+
+`Situation` compare le disque à la configuration et dit s'il faut un certificat.
+`Renewal` agit, certificat par certificat, chacun sous le verrou ; une seconde exécution attend une minute, puis trouve le travail fait.
+
+. `pre_hook`.
+. Compte : la clé est enregistrée avant la requête `newAccount`. Si l'URL du répertoire change, la même clé sert à retrouver le compte ou à en créer un. Un compte oublié par l'autorité est recréé.
+. Commande, puis `Solver#solve` pour les seules autorisations en attente. S'il n'y en a aucune, rien n'est arrêté ni publié.
+. Finalisation avec une clé neuve, hors de `solve` : le service est déjà relancé.
+. Enregistrement atomique.
+. `post_hook`, même après un échec ou un signal.
+. `deploy_hook` puis `reload`, et seulement ensuite la génération est notée comme déployée dans `status.json`.
+
+*Déploiement rejoué.*
+Tant que la génération active n'est pas celle qui est notée, l'exécution suivante relance `deploy_hook` et `reload`.
+Cela couvre un échec, un arrêt et une panne de la machine, et vaut même si un renouvellement échoue entre-temps.
+
+*Après un échec.*
+Le délai ne s'applique que si une commande a été passée à l'autorité, car seuls ces échecs comptent dans ses limites.
+Il dépend de la demande : une liste de domaines ou une autorité modifiée l'annule.
+Un `Retry-After` de l'autorité s'impose aussi à `issue`, sept jours au plus.
+
+*Reprises.*
+`Authority#attempt` répète une étape après une coupure ou une erreur 5xx, quatre fois au plus.
+Chaque étape peut être répétée : une requête déjà traitée est signée de nouveau avec un autre nonce, et l'état est relu avant de répondre deux fois à un défi.
+Une erreur TLS au premier contact n'est pas reprise : c'est un certificat refusé.
+
+*Codes de sortie.*
+0 et 2 ont le sens qu'ils ont pour `acme.sh`, et Beryl les accepte tous deux.
+
+*Journal.*
+Une ligne par événement : date UTC, niveau, clé, paramètres.
+Le fichier est rouvert à chaque ligne, donc `newsyslog` n'a pas de signal à envoyer.
 
 == Fournisseurs DNS
 
@@ -182,8 +223,6 @@ Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans
 | Module | Rôle prévu | Lot
 
 | `Bezel::Provider` | Fournisseurs OVH, Gandi et Hetzner | L9
-| `Bezel::Renewal` | Seuil, décalage aléatoire, hook de déploiement | L10
-| `Bezel::CLI` | Sous-commandes | L10
 |===
 
 == Décisions

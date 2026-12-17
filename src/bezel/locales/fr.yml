@@ -6,31 +6,76 @@
 # ceux de la RFC 8555, section 6.7.
 acme:
   accountDoesNotExist: "Le compte n'existe pas chez l'autorité de certification."
+  accountKeyReuse: "La clé du certificat est celle du compte : deux clés distinctes sont obligatoires."
   alreadyRevoked: "Le certificat est déjà révoqué."
+  authorizationFailed: "L'autorité n'a pas validé « %{domain} » (état : %{status})."
   badCSR: "L'autorité refuse la demande de certificat (CSR)."
   badNonce: "L'autorité refuse le nonce de la requête."
   badPublicKey: "L'autorité n'accepte pas cette clé publique."
   badRevocationReason: "L'autorité n'accepte pas ce motif de révocation."
   badSignatureAlgorithm: "L'autorité n'accepte pas cet algorithme de signature."
   caa: "Un enregistrement CAA interdit à cette autorité d'émettre le certificat."
+  certificateKeyMismatch: "Le certificat reçu ne correspond pas à la clé demandée."
+  certificateNotReady: "L'autorité n'a pas encore délivré le certificat."
+  challengeNotOffered: "L'autorité ne propose pas le défi %{challenge} pour « %{domain} » (proposés : %{offered})."
   compound: "Plusieurs erreurs sont signalées par l'autorité."
   connection: "L'autorité n'a pas pu joindre le serveur à valider."
+  connectionFailed: "%{host} : connexion impossible (%{reason})."
+  connectionTimeout: "%{host} : pas de réponse dans le délai."
+  cryptoFailure: "Échec de libcrypto (%{operation})."
   dns: "L'autorité a rencontré une erreur DNS pendant la validation."
+  encryptedKey: "La clé privée est protégée par une phrase secrète, ce que Bezel ne prend pas en charge."
   externalAccountRequired: "L'autorité exige un compte externe (EAB)."
   incorrectResponse: "La réponse au défi n'est pas celle que l'autorité attend."
+  invalidBase64url: "Donnée base64url mal formée."
+  invalidCaFile: "%{path} : fichier d'autorités racines (ca_file) absent ou illisible."
+  invalidCertificate: "Le certificat est illisible."
+  invalidCertificateChain: "La chaîne de certificats reçue est invalide."
   invalidContact: "L'autorité refuse une adresse de contact du compte."
+  invalidContactUrl: "Adresse de contact mal formée : %{contact}."
+  invalidHttpResponse: "%{host} : réponse HTTP mal formée."
+  invalidKey: "La clé privée est illisible ou incohérente."
+  invalidKid: "L'URL du compte est invalide."
+  invalidMacKey: "La clé MAC du compte externe (EAB) est vide ou n'est pas en base64url."
+  invalidMacKeyId: "L'identifiant de clé du compte externe (EAB) est vide ou invalide."
+  invalidName: "Nom de domaine refusé : %{name}."
+  invalidNonce: "L'autorité a envoyé un nonce invalide."
+  invalidResponse: "%{url} : réponse inattendue de l'autorité (%{field})."
+  invalidToken: "L'autorité a envoyé un jeton de défi invalide."
+  invalidUrl: "URL refusée, https est obligatoire : %{url}."
   malformed: "L'autorité juge la requête mal formée."
+  noAccount: "Aucun compte n'est enregistré auprès de l'autorité."
+  noName: "Aucun nom de domaine n'est demandé."
+  noNonce: "L'autorité n'a pas donné de nonce."
+  orderFailed: "L'autorité a refusé la commande pour %{names}."
   orderNotReady: "La commande n'est pas prête à être finalisée."
   rateLimited: "La limite de débit de l'autorité est atteinte."
   rejectedIdentifier: "L'autorité refuse d'émettre un certificat pour ce nom."
+  responseTooLarge: "%{host} : réponse trop longue (plus de %{limit} octets)."
   serverInternal: "L'autorité a rencontré une erreur interne."
+  termsNotAgreed: "Les conditions d'utilisation de l'autorité ne sont pas acceptées. Lisez %{terms}, puis écrivez accept_terms = true dans le compte."
   tls: "L'autorité a rencontré une erreur TLS pendant la validation."
+  tlsFailure: "%{host} : échec TLS (%{reason}). Pour une autorité privée, donnez sa racine dans ca_file."
   unauthorized: "Le compte n'a pas l'autorisation nécessaire."
+  unexpectedStatus: "%{url} : réponse HTTP inattendue (statut %{status}). L'URL du répertoire est-elle exacte ?"
   unknown: "Erreur ACME non répertoriée (%{code})."
+  unknownProblem: "L'autorité signale une erreur non répertoriée (type %{type})."
   unsupportedContact: "L'autorité n'accepte pas ce type d'adresse de contact."
   unsupportedIdentifier: "L'autorité n'accepte pas ce type d'identifiant."
+  unsupportedKey: "Type de clé non pris en charge : seule une clé EC P-256 convient."
+  unsupportedResource: "L'autorité ne propose pas %{resource}. L'URL du répertoire est-elle exacte ?"
   userActionRequired: "L'autorité demande une action de votre part, décrite sur son site."
+  waitTimeout: "L'autorité n'a pas terminé dans le délai de %{timeout} secondes (%{resource})."
+authority:
+  account_unusable: "Le compte « %{account} » n'est plus utilisable chez l'autorité (état : %{status})"
+  cause: "%{message} %{cause}"
+  detail: "%{message} Explication de l'autorité : « %{detail} »"
+  eab_missing: "L'autorité exige un compte externe : ajoutez eab au compte « %{account} »"
+  status: "%{message} Statut HTTP : %{status}."
+  unexpected_domain: "L'autorité demande de valider un domaine qui n'a pas été commandé : « %{domain} »"
+  visit: "%{message} À consulter : %{url}"
 cli:
+  about: "%{name} : %{message}"
   check:
     no_store: "%{path} : aucun état enregistré pour l'instant"
     ok:
@@ -44,12 +89,56 @@ cli:
 
       Vérifie la configuration et l'état enregistré, sans rien modifier.
       Forme courte : bezel c
+    issue: |-
+      Usage : bezel issue DOMAINE... [-a] [-f] [-q] [-l FICHIER]
+
+      Obtient les certificats nommés par leur premier domaine, s'ils manquent,
+      expirent bientôt ou ne correspondent plus à la configuration.
+      Sans --apply, dit seulement ce qui serait fait.
+
+      Après un échec, réessaie tout de suite, sauf si l'autorité a demandé
+      d'attendre. --force demande un nouveau certificat dans tous les cas.
+
+      Codes de sortie : 0 fait, ou à faire en simulation ; 2 rien à faire ;
+      1 erreur pour au moins un certificat.
+      Forme courte : bezel i
+    list: |-
+      Usage : bezel list [-j]
+
+      Liste les certificats, leur expiration et leur état, sans rien modifier.
+      --json donne une liste d'objets JSON pour les outils.
+      Forme courte : bezel l
     providers: |-
       Usage : bezel providers
 
       Liste les fournisseurs DNS intégrés et les variables qu'ils lisent
       dans le coffre.
       Forme courte : bezel p
+    register: |-
+      Usage : bezel register [COMPTE...] [-a] [-q] [-l FICHIER]
+
+      Enregistre auprès de leur autorité les comptes nommés, ou tous.
+      Facultatif : `bezel issue` et `bezel renew` le font au besoin.
+      Sans --apply, dit seulement ce qui serait fait.
+
+      Codes de sortie : 0 fait, ou à faire en simulation ; 2 rien à faire ;
+      1 erreur pour au moins un compte.
+      Forme courte : bezel rg
+    renew: |-
+      Usage : bezel renew [DOMAINE...] [-a] [-f] [-q] [-l FICHIER] [-r SECONDES]
+
+      Traite tous les certificats de la configuration, ou ceux qui sont nommés :
+      émission s'ils manquent, renouvellement, nouvel essai d'un déploiement en
+      échec. À lancer chaque jour par cron(8) ou periodic(8).
+      Sans --apply, dit seulement ce qui serait fait.
+
+      Après un échec, l'essai suivant attend une heure, puis deux, jusqu'à douze,
+      ou le délai demandé par l'autorité. --force ignore ce délai, demande un
+      nouveau certificat dans tous les cas et exige un nom.
+
+      Codes de sortie : 0 fait, ou à faire en simulation ; 2 rien à faire ;
+      1 erreur pour au moins un certificat.
+      Forme courte : bezel r
     sample: |-
       Usage : bezel sample
 
@@ -57,12 +146,20 @@ cli:
       Forme courte : bezel s
   help_hint: "Utilisez `bezel help` pour l'aide globale."
   interrupted: "Arrêt demandé par un signal"
+  invalid_number: "Erreur : %{option} attend un nombre entier, de 0 à %{max}"
   missing_argument: "Erreur : l'option %{option} attend une valeur"
   missing_command: "Erreur : aucune sous-commande spécifiée"
+  name_required: "Erreur : nommez au moins un certificat (`bezel %{command} DOMAINE`)"
   no_help_topic: "Aide indisponible pour « %{topic} » (sous-commandes : %{known})."
   option:
+    apply: "Agit réellement (sans elle : simulation)"
     config: "Fichier de configuration (défaut : %{path})"
+    force: "Demande un certificat même s'il est encore valide"
     help: "Affiche cette aide"
+    json: "Sortie JSON (list)"
+    log: "Ajoute un journal à ce fichier"
+    quiet: "N'affiche que les erreurs"
+    random_delay: "Attend au hasard jusqu'à ce délai s'il y a du travail (renew)"
     state_dir: "Répertoire d'état (défaut : %{path})"
     version: "Affiche la version"
   providers:
@@ -74,7 +171,10 @@ cli:
     required: "obligatoire"
     variable: "    %{variable} (%{status}) : %{help}"
   system_error: "%{path} : %{reason}"
+  unexpected: "Erreur imprévue (%{reason})"
   unexpected_argument: "Erreur : argument inattendu « %{argument} »"
+  unknown_account: "Compte inconnu : « %{name} » (connus : %{known})"
+  unknown_certificate: "Aucun certificat n'a « %{name} » pour premier domaine (connus : %{known})"
   unknown_command: "Erreur : sous-commande inconnue « %{command} »"
   unknown_option: "Option inconnue : %{option}"
   usage: |-
@@ -82,11 +182,18 @@ cli:
 
     Sous-commandes :
         check, c                         Vérifie la configuration et l'état
+        issue, i DOMAINE...              Obtient des certificats
+        list, l                          Liste les certificats
         providers, p                     Liste les fournisseurs DNS intégrés
+        register, rg [COMPTE...]         Enregistre les comptes
+        renew, r [DOMAINE...]            Renouvelle les certificats
         sample, s                        Affiche un exemple de configuration
         help [SOUS-COMMANDE]             Affiche l'aide
 
-    Options globales :
+    issue, register et renew ne modifient rien sans --apply.
+
+    Options :
+  useless_option: "Erreur : %{option} n'a pas d'effet avec %{command}"
 command:
   failed: "%{program} a échoué (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret."
   not_found: "%{program} : programme absent ou non exécutable (un chemin absolu est obligatoire)"
@@ -127,10 +234,48 @@ config:
   unsupported_version: "version : seule la version %{supported} du schéma est prise en charge"
   wildcard_without_dns: "%{path} : « %{domain} » demande un solveur de type dns ou dns-hook"
   world_writable: "%{path} : fichier modifiable par tous, alors que ses commandes sont exécutées ; retirez ce droit (chmod o-w)"
+journal:
+  account_created: "Compte « %{account} » créé : %{url}"
+  account_found: "Compte « %{account} » retrouvé : %{url}"
+  account_unchanged: "Compte « %{account} » : déjà enregistré"
+  deployed: "%{name} : certificat déployé"
+  issued: "%{name} : certificat enregistré, valable jusqu'au %{date}"
+  issuing: "%{name} : demande d'un certificat pour %{domains}"
+  no_certificate: "%{path} : aucun certificat dans la configuration"
+  unchanged: "%{name} : inchangé, valable jusqu'au %{date} (%{days} jours)"
+  unwritable: "%{path} : journal inutilisable (%{reason})"
+list:
+  days: "JOURS"
+  domains: "DOMAINES"
+  empty: "Aucun certificat"
+  expires: "EXPIRATION"
+  failure: "%{name} : dernier échec le %{date} : %{message}"
+  name: "NOM"
+  state: "ÉTAT"
+preview:
+  account: "    compte : %{account} (%{directory})"
+  command: "    %{setting} : %{command}"
+  deploy: "%{name} : le déploiement serait rejoué"
+  domains: "    domaines : %{domains}"
+  hint: "Simulation : rien n'a été modifié. Ajoutez --apply pour agir."
+  issue: "%{name} : un certificat serait demandé (%{reason})"
+  new_account: "    le compte « %{account} » serait d'abord enregistré"
+  register: "Compte « %{account} » : serait enregistré auprès de %{directory}"
+  solver: "    solveur : %{solver}"
+  terms: "    attention : accept_terms n'est pas à true dans le compte « %{account} », l'autorité refusera sans doute"
 provider:
   api_error: "%{provider} : erreur de l'API (%{detail})"
   unknown: "%{path} : fournisseur DNS inconnu « %{provider} » (connus : %{known})"
   without_dns: "%{provider} : ce fournisseur ne gère pas le DNS"
+reason:
+  absent: "il n'existe pas encore"
+  changed: "la configuration a changé"
+  due: "il expire bientôt"
+  expired: "il a expiré"
+  forced: "demande forcée"
+renewal:
+  postponed: "Nouvel essai reporté après un échec, pas avant le %{date}. Voyez `bezel list` ; `bezel issue` ou --force n'attendent pas"
+  undeployed: "Le certificat est enregistré, mais le service n'utilise peut-être pas encore la dernière version. La prochaine exécution rejouera deploy_hook et reload"
 solver:
   cleanup_failed: "Le nettoyage d'une preuve a échoué (%{reason})"
   hook_failed: "Le script DNS %{program} (%{action}) a échoué pour « %{domain} » (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret : lancez-le à la main pour la voir."
@@ -141,6 +286,15 @@ solver:
   service_down: "SERVICE ARRÊTÉ : Bezel n'a pas réussi à le relancer après la validation. Relancez-le vous-même : %{command}"
   symlink: "%{path} : lien symbolique refusé"
   webroot_failed: "%{path} : %{reason}"
+state:
+  absent: "absent"
+  changed: "à redemander"
+  due: "à renouveler"
+  expired: "expiré"
+  undeployed: "à déployer"
+  unmanaged: "hors configuration"
+  unreadable: "illisible"
+  valid: "valide"
 store:
   account_key_exists: "Le compte « %{account} » a déjà une clé"
   corrupt: "%{path} : fichier absent ou contenu illisible"

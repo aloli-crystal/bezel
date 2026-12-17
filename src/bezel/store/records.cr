@@ -35,4 +35,40 @@ class Bezel::Store
                    @key_type = "ec-256", @issued_at = Time.utc)
     end
   end
+
+  # Dernier échec d'émission d'un certificat, effacé par un succès. `key` et
+  # `params` sont ceux de l'erreur.
+  struct Failure
+    include JSON::Serializable
+
+    getter at : Time
+    getter key : String
+    getter params : Hash(String, String)
+    # Échecs consécutifs.
+    getter count : Int32
+    # Pas de nouvel essai automatique avant cette date.
+    getter retry_at : Time?
+    # Vrai si ce délai est demandé par l'autorité (Retry-After).
+    getter? imposed : Bool
+    # Ce qui était demandé : un autre réglage mérite un essai immédiat.
+    getter domains : Array(String)
+    getter directory_url : String
+
+    def initialize(@at, @key, @params, @count, @retry_at, @imposed, @domains, @directory_url)
+    end
+  end
+
+  # Suivi d'un certificat. Le déploiement est noté après coup : une panne entre
+  # l'enregistrement d'un certificat et le rechargement du service laisse donc
+  # `deployed` différent de la génération active, et tout est rejoué.
+  struct Status
+    include JSON::Serializable
+
+    # Génération dont le déploiement a réussi.
+    getter deployed : String?
+    getter failure : Failure?
+
+    def initialize(@deployed = nil, @failure = nil)
+    end
+  end
 end

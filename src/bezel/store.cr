@@ -13,6 +13,7 @@ module Bezel
   #   lock                                  verrou (flock)
   #   accounts/<compte>/account.key         clé privée du compte
   #   accounts/<compte>/account.json
+  #   certs/<domaine>/status.json           déploiement, dernier échec
   #   certs/<domaine>/current               lien vers la génération active
   #   certs/<domaine>/generations/<id>/     fullchain.pem, privkey.pem, certificate.json
   # ```
@@ -58,6 +59,11 @@ module Bezel
       # Nom principal.
       def name : String
         record.domains.first
+      end
+
+      # Identifiant de la génération.
+      def id : String
+        File.basename(@generation)
       end
 
       def fullchain : String
@@ -175,6 +181,19 @@ module Bezel
       end
     end
 
+    # Suivi du certificat *name*, vide s'il n'y en a pas encore.
+    def status(name : String) : Status
+      read_in(certificate_path(name), "status.json") do |path, text|
+        parse(Status, path, text)
+      end || Status.new
+    end
+
+    def save_status(name : String, status : Status) : Nil
+      lock do
+        Files.write(File.join(make(certificate_path(name)), "status.json"), status.to_pretty_json)
+      end
+    end
+
     # Relit tout l'état et lève `StoreError` au premier défaut : permission,
     # propriétaire, lien, fichier manquant ou illisible. N'écrit rien.
     def verify : Nil
@@ -188,6 +207,7 @@ module Bezel
       certificates.each do |certificate|
         certificate.fullchain
         certificate.privkey
+        status(certificate.name)
       end
     end
 

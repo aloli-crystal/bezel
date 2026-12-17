@@ -8,6 +8,40 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.8 — 2026-12-17
+
+Lot L10 : ligne de commande, émission et renouvellement.
+
+=== Ajouté
+
+* `bezel issue`, `bezel renew`, `bezel register` et `bezel list`. Les trois
+  premières simulent, sauf avec `--apply`.
+* Codes de sortie : 0 fait, 2 rien à faire, 1 erreur. Un échec n'empêche
+  pas de traiter les certificats suivants.
+* Renouvellement selon `renew_days`, ou si les domaines, le compte ou
+  l'autorité ont changé.
+* `pre_hook`, `post_hook`, `deploy_hook` et `reload`. Un déploiement en
+  échec ou interrompu est rejoué à l'exécution suivante.
+* Après un échec, délai croissant avant un nouvel essai automatique, et
+  respect du délai demandé par l'autorité.
+* Reprise bornée après une coupure du réseau ou une erreur 5xx.
+* `ca_file` dans un compte : racine d'une autorité privée.
+* `--log` : journal aux clés stables. `--quiet`, `--force`,
+  `--random-delay` et `--json`.
+* Messages en français et en anglais pour toutes les erreurs du shard
+  `acme`.
+* Scénarios de bout en bout face à Pebble, aussi dans la CI.
+
+=== Modifié
+
+* Nouvelle dépendance : `acme`, qui calcule aussi la valeur du TXT.
+
+=== Corrigé
+
+* Après un signal, le programme ne reprend plus son travail pendant le
+  nettoyage, et sort toujours avec le code 128 + signal.
+* Une sortie d'erreur fermée n'interrompt plus le nettoyage.
+
 == v0.1.7 — 2026-12-17
 
 Lot L8 : DNS-01 par scripts, certificats wildcard.

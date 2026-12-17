@@ -28,6 +28,12 @@ module Bezel
     # Retire la preuve d'un défi. Accepte une preuve absente.
     abstract def cleanup(domain : String, token : String, key_authorization : String) : Nil
 
+    # Fait les contrôles de `solve` sans rien modifier, pour les connaître avant
+    # de s'adresser à l'autorité.
+    def preflight : Nil
+      prepare
+    end
+
     # Publie toutes les preuves, attend qu'elles soient visibles, exécute le
     # bloc (la validation par l'autorité), puis retire les preuves. Le
     # nettoyage a lieu même après un échec, une exception ou un signal.
@@ -94,7 +100,11 @@ module Bezel
       # n'est pas repris : il peut contenir une donnée sensible.
       error = ex.is_a?(Error) ? ex : SolverError.new("solver.cleanup_failed", reason: ex.class)
       failures << error
-      report.call(error)
+      begin
+        report.call(error)
+      rescue IO::Error
+        # Sortie d'erreur fermée : le nettoyage passe avant l'affichage.
+      end
     end
   end
 end

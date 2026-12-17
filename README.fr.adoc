@@ -6,23 +6,16 @@
 Client ACME (Let's Encrypt et autres autorités de certification) en ligne de commande, écrit en Crystal pour FreeBSD.
 Il est destiné à remplacer `acme.sh`.
 
-WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
+WARNING: Bezel est jeune. Il n'a été essayé que face à https://github.com/letsencrypt/pebble[Pebble], l'autorité de test de Let's Encrypt. Commencez par l'autorité `staging`.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, le coffre des identifiants, les solveurs HTTP-01 (webroot et standalone) et DNS-01 (scripts) et le socle des fournisseurs DNS, que la ligne de commande n'utilise pas encore.
-La commande `bezel` sait afficher un exemple de configuration, vérifier la vôtre et lister les fournisseurs DNS.
+Bezel obtient, renouvelle et déploie des certificats, par HTTP-01 (webroot et standalone) ou DNS-01 (vos scripts, certificats wildcard compris).
 
-Ce qui est prévu, dans l'ordre :
-
-. HTTP-01 en mode webroot, émission et renouvellement, configuration TOML, messages en français et en anglais.
-. HTTP-01 en mode standalone, hook de déploiement, intégration à `periodic(8)`, identifiants lus dans un coffre `age`.
-. DNS-01 par scripts de hook, certificats wildcard, mode alias DNS.
-. Fournisseurs DNS intégrés : OVH, Gandi et Hetzner.
-. Révocation et ACME Renewal Information (ARI).
+Ce qui est prévu : fournisseurs DNS intégrés (OVH, Gandi, Hetzner), révocation, ACME Renewal Information (ARI).
 
 FreeBSD est la plateforme cible.
-Le code est prévu pour rester compatible avec Linux et macOS.
+Le code reste compatible avec Linux et macOS.
 
 Le protocole ACME lui-même relève d'une bibliothèque séparée, https://github.com/aloli-crystal/acme[aloli-crystal/acme].
 
@@ -41,18 +34,126 @@ ln -s "$PWD/bezel/bin/bezel" ~/bin/
 `~/bin` doit être dans votre `PATH`.
 Après une mise à jour, relancez `shards build --release` : le lien reste valable.
 
-== Utilisation
+== Mise en route
 
+Sur un serveur FreeBSD, avec l'utilisateur `acme` et un nginx qui sert déjà le site en HTTP.
+
+. En root, créez les répertoires : l'état pour `acme`, et une racine web où il dépose les preuves.
++
 [source,shell]
 ----
-bezel help
-bezel --version
-bezel sample > bezel.toml
-bezel check --config bezel.toml
-bezel providers
+install -d -o acme -g acme -m 0700 /var/db/acme && install -d -o acme -m 0755 /usr/local/www/acme && install -d -m 0755 /usr/local/etc/bezel
+----
++
+Si `/var/db/acme` existe déjà, vérifiez seulement qu'il appartient à `acme`.
+
+. Faites servir les preuves par nginx, dans le bloc `server` du port 80, puis rechargez-le :
++
+[source,nginx]
+----
+location ^~ /.well-known/acme-challenge/ { root /usr/local/www/acme; default_type application/octet-stream; }
 ----
 
-`-h` et `--help` équivalent à `help`, et `-v` à `--version`.
+. Autorisez `acme` à recharger nginx, et rien d'autre, dans `/usr/local/etc/sudoers.d/acme` :
++
+[source]
+----
+acme ALL=(root) NOPASSWD: /usr/sbin/service nginx reload
+----
+
+. Écrivez `/usr/local/etc/bezel/bezel.toml` :
++
+[source,toml]
+----
+version = 1
+
+[accounts.letsencrypt-staging]
+directory = "https://acme-staging-v02.api.letsencrypt.org/directory"
+accept_terms = true
+
+[accounts.letsencrypt]
+directory = "https://acme-v02.api.letsencrypt.org/directory"
+accept_terms = true
+
+[solvers.web]
+type = "webroot"
+webroot = "/usr/local/www/acme"
+
+[[certificates]]
+domains = ["www.example.com", "example.com"]
+account = "letsencrypt-staging"
+solver = "web"
+reload = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "reload"]
+----
++
+`accept_terms = true` signifie que vous avez lu et accepté les conditions de l'autorité.
+
+. Vérifiez, simulez, puis agissez, toujours avec l'utilisateur `acme` :
++
+[source,shell]
+----
+sudo -u acme bezel check
+sudo -u acme bezel issue www.example.com
+sudo -u acme bezel issue www.example.com --apply
+----
+
+. Quand l'essai réussit, remplacez `letsencrypt-staging` par `letsencrypt` dans le certificat et relancez la dernière commande : le changement de compte suffit à redemander le certificat.
+
+. Donnez à nginx `/var/db/acme/bezel/certs/www.example.com/current/fullchain.pem` et `privkey.pem`, au même endroit. nginx lit ces fichiers en root : leurs droits 0600 conviennent.
+
+. Renouvelez chaque jour, par exemple dans `/usr/local/etc/cron.d/bezel` :
++
+[source]
+----
+SHELL=/bin/sh
+47 3 * * * acme /usr/local/bin/bezel renew --apply --quiet --random-delay 3600
+----
+
+== Utilisation
+
+[cols="2,4",options="header"]
+|===
+| Commande | Rôle
+
+| `bezel check` (`c`) | vérifie la configuration et l'état
+| `bezel issue DOMAINE...` (`i`) | obtient les certificats nommés par leur premier domaine
+| `bezel renew [DOMAINE...]` (`r`) | traite tous les certificats : émission, renouvellement, déploiement à rejouer
+| `bezel register [COMPTE...]` (`rg`) | enregistre les comptes ; `issue` et `renew` le font au besoin
+| `bezel list` (`l`) | liste les certificats, `--json` pour les outils
+| `bezel providers` (`p`) | liste les fournisseurs DNS intégrés
+| `bezel sample` (`s`) | affiche un exemple de configuration
+| `bezel help [COMMANDE]` | aide, aussi `-h` et `--help`
+|===
+
+`issue`, `renew` et `register` ne font que *simuler* sans `--apply` (`-a`).
+La simulation n'écrit rien, ne contacte pas l'autorité et ne lance aucune commande.
+
+[cols="1,4",options="header"]
+|===
+| Code de sortie | Sens, pour `issue`, `renew` et `register`
+
+| 0 | fait ; en simulation, il y a quelque chose à faire
+| 2 | rien à faire
+| 1 | erreur pour au moins un certificat ou un compte ; les autres ont été traités
+| 128 + n | arrêt par le signal n, après nettoyage
+|===
+
+Les autres commandes rendent 0, ou 1 en cas d'erreur.
+
+Autres options de `issue` et `renew` : `--quiet` (`-q`) n'affiche que les erreurs, `--log FICHIER` (`-l`) ajoute un journal aux clés stables, `--force` (`-f`) demande un certificat encore valide, et `--random-delay SECONDES` (`-r`, `renew` seulement) attend au hasard avant d'agir.
+
+=== Quand un certificat est-il redemandé ?
+
+* Il manque, a expiré, ou il lui reste moins de `renew_days` jours. Un certificat qui vit moins longtemps que `renew_days` est renouvelé au dernier tiers de sa vie.
+* Ses domaines, son compte ou l'URL de l'autorité ont changé dans la configuration.
+* Avec `--force`.
+
+=== En cas d'échec
+
+* Le certificat en place reste en place.
+* `renew` attend une heure avant de réessayer, puis deux, jusqu'à douze, ou le délai demandé par l'autorité. Il sort en erreur en attendant. `issue` n'attend que si l'autorité l'a demandé.
+* Si `deploy_hook` ou `reload` échoue, ou si Bezel est tué avant la fin, le nouveau certificat est gardé et l'exécution suivante rejoue les deux commandes.
+* `bezel list` montre le dernier échec.
 
 === Configuration
 
@@ -132,6 +233,13 @@ crystal run lib/ameba/bin/ameba.cr -- src spec
 ----
 
 Les specs ont besoin du programme `age`.
+
+Les scénarios de bout en bout lancent le vrai programme face à Pebble, sur la machine locale (`PEBBLE_BIN` et `CHALLTESTSRV_BIN` donnent les chemins des deux programmes de Pebble) :
+
+[source,shell]
+----
+PEBBLE_OWN_HTTP01=1 lib/acme/scripts/pebble.sh crystal spec --error-on-warnings spec/integration
+----
 
 La branche par défaut est `production`.
 Le numéro de version n'est écrit que dans `shard.yml`.

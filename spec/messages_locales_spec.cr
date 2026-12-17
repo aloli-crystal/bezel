@@ -7,10 +7,10 @@ require "./spec_helper"
 private SRC = File.join(Program::ROOT, "src")
 
 # Appels qui prennent une clé de message.
-private KEY_CALL = /\b(?:Messages\.t|\w*Error\.new)\(/
+private KEY_CALL = /\b(?:Messages\.t|journal\.info|\w*Error\.new)\(/
 
 # Même appel, avec la clé écrite en toutes lettres.
-private LITERAL_KEY_CALL = /\b(?:Messages\.t|\w*Error\.new)\(\s*"([^"#]+)"/
+private LITERAL_KEY_CALL = /\b(?:Messages\.t|journal\.info|\w*Error\.new)\(\s*"([^"#]+)"/
 
 # Familles de clés composées à l'exécution, jamais citées dans le code.
 private DYNAMIC_KEYS = /\Aacme\./

@@ -80,6 +80,63 @@ jobs:
       - name: Build release
         run: mkdir -p bin && crystal build --release src/cli.cr -o bin/bezel
 
+  # Scénarios de bout en bout contre Pebble, serveur ACME de test de Let's
+  # Encrypt. Aucune autorité réelle n'est contactée.
+  pebble:
+    name: Pebble
+    runs-on: ubuntu-latest
+    env:
+      PEBBLE_OWN_HTTP01: "1"
+      PEBBLE_VERSION: v2.10.3
+      # Empreintes reprises de la CI d'aloli-crystal/acme. À mettre à jour
+      # avec PEBBLE_VERSION.
+      PEBBLE_SHA256: 7e33cf3e426b67e9e647c44e8cc91683caa8ab331f7a99e5e27fcee291c4c7e2
+      CHALLTESTSRV_SHA256: 00b2c5ef525cd8ad56cda898a7cac6169a10b0fd3f2a7456fe0cec92e7b36cb6
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.21.1"
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Install age
+        run: sudo apt-get update && sudo apt-get install -y age
+
+      - name: Download Pebble
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/pebble"
+          cd "$RUNNER_TEMP/pebble"
+          url="https://github.com/letsencrypt/pebble/releases/download/$PEBBLE_VERSION"
+          curl -fsSLO "$url/pebble-linux-amd64.tar.gz"
+          curl -fsSLO "$url/pebble-challtestsrv-linux-amd64.tar.gz"
+          printf '%s  %s\n' \
+            "$PEBBLE_SHA256" pebble-linux-amd64.tar.gz \
+            "$CHALLTESTSRV_SHA256" pebble-challtestsrv-linux-amd64.tar.gz | sha256sum --check --strict
+          for archive in *.tar.gz; do tar -xzf "$archive"; done
+          pebble=$(find "$PWD" -type f -name pebble)
+          challtestsrv=$(find "$PWD" -type f -name pebble-challtestsrv)
+          chmod +x "$pebble" "$challtestsrv"
+          echo "PEBBLE_BIN=$pebble" >> "$GITHUB_ENV"
+          echo "CHALLTESTSRV_BIN=$challtestsrv" >> "$GITHUB_ENV"
+
+      - name: Integration specs
+        run: lib/acme/scripts/pebble.sh crystal spec --error-on-warnings spec/integration
+
+      - name: Integration specs (strict mode, EAB required, slow validation)
+        env:
+          PEBBLE_STRICT: "1"
+          PEBBLE_EAB_REQUIRED: "1"
+          PEBBLE_VA_NOSLEEP: "0"
+          PEBBLE_VA_SLEEPTIME: "2"
+          PEBBLE_WFE_NONCEREJECT: "50"
+          PEBBLE_AUTHZREUSE: "0"
+        run: lib/acme/scripts/pebble.sh crystal spec --error-on-warnings spec/integration
+
   # Vérifie que la VERSION lue au compile-time est cohérente avec
   # shard.yml. La règle existe via le spec, mais on la double ici
   # pour échouer tôt si jamais le macro `read_file` régresse.

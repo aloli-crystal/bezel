@@ -46,6 +46,13 @@ accept_terms = false
 #directory = "https://acme-staging-v02.api.letsencrypt.org/directory"
 #accept_terms = true
 
+# Autorité privée : ca_file est un fichier PEM de racines à accepter en plus
+# de celles du système.
+#[accounts.prive]
+#directory = "https://acme.example.org/directory"
+#accept_terms = true
+#ca_file = "/usr/local/etc/bezel/racine.pem"
+
 # Autorité qui exige un compte externe (EAB) : noms des variables du coffre.
 #[accounts.interne]
 #directory = "https://acme.example.org/directory"
@@ -103,15 +110,20 @@ accept_terms = false
 #domains = ["www.example.com", "example.com"]
 #account = "letsencrypt"
 #solver = "web"
-# Renouveler quand il reste moins de renew_days jours (30 par défaut).
+# Renouveler quand il reste moins de renew_days jours (30 par défaut), ou au
+# dernier tiers de sa vie pour un certificat qui ne vit pas si longtemps.
 #renew_days = 30
 # Type de clé : ec-256, seul pris en charge.
 #key_type = "ec-256"
-# Avant et après l'opération, même en cas d'échec pour post_hook.
+# Avant et après une demande, même en cas d'échec pour post_hook. Toutes les
+# commandes d'un certificat reçoivent BEZEL_CERTIFICATE (nom principal) et
+# BEZEL_DOMAINS (séparés par des espaces).
 #pre_hook = ["/usr/local/libexec/bezel/avant"]
 #post_hook = ["/usr/local/libexec/bezel/apres"]
 # Après l'écriture complète d'un nouveau certificat : deploy_hook, puis
-# reload.
+# reload, avec aussi BEZEL_FULLCHAIN et BEZEL_PRIVKEY (chemins). Si l'une
+# échoue, les deux sont rejouées à l'exécution suivante : elles doivent
+# pouvoir être répétées.
 #deploy_hook = ["/usr/local/libexec/bezel/deployer"]
 #reload = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "reload"]
 

@@ -47,12 +47,15 @@ module Bezel
     record Eab, kid_env : String, hmac_key_env : String
 
     # Compte auprès d'une autorité. `contacts` contient des URL `mailto:`.
+    # `ca_file` est un fichier PEM de racines à accepter en plus de celles du
+    # système, pour joindre une autorité privée.
     record Account,
       name : String,
       directory : String,
       contacts : Array(String),
       accept_terms : Bool,
-      eab : Eab?
+      eab : Eab?,
+      ca_file : String? = nil
 
     # Réglages d'un solveur, un type par méthode de validation.
     abstract struct SolverSettings
@@ -221,7 +224,7 @@ module Bezel
     end
 
     private def read_account(name : String, table : Table) : Account
-      table.allow("directory", "contacts", "accept_terms", "eab")
+      table.allow("directory", "contacts", "accept_terms", "eab", "ca_file")
       directory = table.string("directory")
       raise ConfigError.new("config.invalid_directory", path: table.at("directory")) unless directory_url?(directory)
       contacts = table.strings?("contacts") || [] of String
@@ -232,7 +235,7 @@ module Bezel
         keys.allow("kid_env", "hmac_key_env")
         Eab.new(keys.reference("kid_env"), keys.reference("hmac_key_env"))
       end
-      Account.new(name, directory, contacts, table.boolean("accept_terms", false), eab)
+      Account.new(name, directory, contacts, table.boolean("accept_terms", false), eab, table.absolute_path?("ca_file"))
     end
 
     # HTTPS est obligatoire (RFC 8555, section 6.1). Un mot de passe dans

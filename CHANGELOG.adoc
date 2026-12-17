@@ -8,6 +8,39 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.8 — 2026-12-17
+
+Work package L10: command line, issuance and renewal.
+
+=== Added
+
+* `bezel issue`, `bezel renew`, `bezel register` and `bezel list`. The
+  first three are a dry run unless `--apply` is given.
+* Exit codes: 0 done, 2 nothing to do, 1 error. A failure does not prevent
+  the next certificates from being handled.
+* Renewal according to `renew_days`, or if the domains, the account or the
+  authority have changed.
+* `pre_hook`, `post_hook`, `deploy_hook` and `reload`. A failed or
+  interrupted deployment is run again by the next run.
+* After a failure, growing delay before the next automatic attempt, and
+  respect of the delay the authority asks for.
+* Bounded retries after a network cut or a 5xx error.
+* `ca_file` in an account: root of a private authority.
+* `--log`: log with stable keys. `--quiet`, `--force`, `--random-delay` and
+  `--json`.
+* Messages in French and English for every error of the `acme` shard.
+* End-to-end scenarios against Pebble, also in CI.
+
+=== Changed
+
+* New dependency: `acme`, which also computes the TXT value.
+
+=== Fixed
+
+* After a signal, the program no longer resumes its work during the cleanup,
+  and always exits with code 128 + signal.
+* A closed standard error no longer interrupts the cleanup.
+
 == v0.1.7 — 2026-12-17
 
 Work package L8: DNS-01 through scripts, wildcard certificates.
