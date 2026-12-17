@@ -8,6 +8,10 @@ shards:
     git: https://github.com/crystal-ameba/ameba.git
     version: 1.7.0
 
+  api-gandi:
+    git: https://github.com/aloli-crystal/api-gandi.git
+    version: 0.1.3+git.commit.2bbe0d826c8e14392c78fed172d6fa1c3ace234b
+
   api-ovh:
     git: https://github.com/aloli-crystal/api-ovh.git
     version: 0.7.6+git.commit.a4ea8226de17c4b63c8b0644d8280240709490b9

@@ -1,5 +1,5 @@
 name: bezel
-version: 0.1.11
+version: 0.1.12
 
 description: |
   ACME client for FreeBSD, written in Crystal, replacing acme.sh.
@@ -18,6 +18,9 @@ targets:
 dependencies:
   acme:
     github: aloli-crystal/acme
+    branch: production
+  api-gandi:
+    github: aloli-crystal/api-gandi
     branch: production
   api-ovh:
     github: aloli-crystal/api-ovh

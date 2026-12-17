@@ -232,6 +232,14 @@ link:docs/ajouter-un-fournisseur.adoc[`docs/ajouter-un-fournisseur.adoc`] expliq
 * `OVH_ENDPOINT` prend les noms de Beryl (`eu`, `kimsufi_eu`…) et ceux d'`acme.sh` (`ovh-eu`…). Un nom inconnu est refusé dès `bezel check`.
 * `replace_rrset!` ne modifie jamais un enregistrement : il supprime et crée. La clé n'a donc pas besoin de `PUT`.
 
+=== Gandi LiveDNS (`provider/gandi.cr`)
+
+* Shard `api-gandi`. LiveDNS remplace un rrset entier par `PUT` : `add_value!` et `remove_value!` gardent leur version par défaut (lecture, puis réécriture avec les autres valeurs), qui n'est pas atomique. Le TTL en place est conservé.
+* Un rrset devenu vide est supprimé (`DELETE`) ; un rrset déjà absent n'est pas une erreur.
+* Un TXT est écrit entre guillemets, la forme que LiveDNS rend ; la comparaison ignore les guillemets.
+* Le sommet de la zone s'appelle `@` chez Gandi, la chaîne vide dans Bezel.
+* `refresh_zone!` reste sans effet : LiveDNS publie de lui-même.
+
 == Programmes externes
 
 Tout programme est lancé par `Runner`.
@@ -251,7 +259,7 @@ Tout programme est lancé par `Runner`.
 `bezel` est le client en ligne de commande.
 Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans le dépôt `aloli-crystal/acme`.
 Les fournisseurs intégrés s'appuient sur les shards `api-ovh`, `api-gandi` et `api-hetzner`, en Crystal pur : ils n'ajoutent aucune bibliothèque C.
-Les fournisseurs Gandi et Hetzner restent à écrire (lot L9).
+Le fournisseur Hetzner reste à écrire (lot L9d).
 
 == Décisions
 

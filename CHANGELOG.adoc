@@ -8,6 +8,17 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.12 — 2026-12-18
+
+Work package L9b: built-in Gandi LiveDNS provider.
+
+=== Added
+
+* Provider `gandi` (shard `api-gandi`), credential `GANDI_PAT` as in Beryl.
+  A TXT value is added by writing the rrset back with the other values; an
+  rrset left empty is deleted.
+* Minimal rights of the Gandi token in the README.
+
 == v0.1.11 — 2026-12-18
 
 Work package L9a: built-in OVHcloud DNS provider.

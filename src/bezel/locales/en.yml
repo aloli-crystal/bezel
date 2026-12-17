@@ -269,6 +269,9 @@ preview:
   terms: "    warning: accept_terms is not true in account \"%{account}\", the authority will probably refuse"
 provider:
   api_error: "%{provider}: API error (%{detail})"
+  gandi:
+    name: "Gandi LiveDNS"
+    token: "Gandi personal access token, with only the permission \"Manage domain name technical configurations\", limited to the domains concerned"
   not_https: "Address refused for a DNS provider API: HTTPS is required (%{host})"
   ovh:
     application_key: "OVH application key"

@@ -4,6 +4,7 @@
 # vrais fournisseurs : aucune requête ne part vers OVH, Gandi ou Hetzner.
 require "http/client"
 require "json"
+require "../apis/gandi"
 require "../apis/ovh"
 require "../../../src/bezel"
 
@@ -30,6 +31,18 @@ class Bezel::Provider::OvhBanc < Bezel::Provider::Ovh
       fake.on_change = ->Banc.mirror(String, Array(String))
       OvhApi::Client.new(credential(:application_key), credential(:application_secret), credential(:consumer_key),
         Ovh.endpoint(credential(:endpoint)), fake)
+    end
+  end
+end
+
+class Bezel::Provider::GandiBanc < Bezel::Provider::Gandi
+  provider :"gandi-banc", "Gandi simulé"
+
+  def client : GandiApi::Client
+    @__client ||= begin
+      fake = FakeGandi.new(credential(:token))
+      fake.on_change = ->Banc.mirror(String, Array(String))
+      GandiApi::Client.new(token: credential(:token), transport: fake)
     end
   end
 end

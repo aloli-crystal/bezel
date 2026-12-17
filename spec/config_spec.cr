@@ -54,6 +54,7 @@ describe Bezel::Config do
       config = parse(Bezel::Config::SAMPLE.gsub(/^#(?=[^\s#])/m, ""))
       config.certificates.map(&.name).should eq(["www.example.com", "example.net", "example.org"])
       config.solvers.values.map(&.class.name.split("::").last).should eq(%w[Webroot Standalone Dns Dns DnsHook])
+      Bezel::Provider.check(config)
       config.accounts["interne"].eab.should eq(Bezel::Config::Eab.new("INTERNE_EAB_KID", "INTERNE_EAB_HMAC"))
       config.certificate("example.org").try(&.challenge_domain("*.example.org")).should eq("validation.example.org")
     end

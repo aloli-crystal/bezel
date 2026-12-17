@@ -8,6 +8,17 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.12 — 2026-12-18
+
+Lot L9b : fournisseur DNS intégré Gandi LiveDNS.
+
+=== Ajouté
+
+* Fournisseur `gandi` (shard `api-gandi`), identifiant `GANDI_PAT` comme
+  dans Beryl. Une valeur TXT s'ajoute en réécrivant le rrset avec les
+  autres valeurs ; le rrset devenu vide est supprimé.
+* Droits minimaux du jeton Gandi dans le README.
+
 == v0.1.11 — 2026-12-18
 
 Lot L9a : fournisseur DNS intégré OVHcloud.

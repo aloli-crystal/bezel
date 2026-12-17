@@ -49,6 +49,7 @@ BANC_CREDENTIALS = {
   "OVH_APPLICATION_KEY"    => "cle-application-banc",
   "OVH_APPLICATION_SECRET" => "secret-application-banc",
   "OVH_CONSUMER_KEY"       => "cle-consommateur-banc",
+  "GANDI_PAT"              => "jeton-gandi-banc",
 }
 
 class ServiceProgram
@@ -407,7 +408,7 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
       end
     end
 
-    %w[ovh-banc].each do |provider|
+    %w[ovh-banc gandi-banc].each do |provider|
       it "fournisseur intégré #{provider} (API simulée) : wildcard et apex, chaque valeur retirée" do
         domain = PebbleBench.domain
         names = [domain, "*.#{domain}"]

@@ -12,9 +12,9 @@ WARNING: Bezel est jeune. Il n'a été essayé que face à https://github.com/le
 
 Bezel obtient, renouvelle et déploie des certificats, par HTTP-01 (webroot et standalone) ou DNS-01 (vos scripts ou un fournisseur intégré, certificats wildcard compris).
 
-Fournisseurs DNS intégrés : OVHcloud.
+Fournisseurs DNS intégrés : OVHcloud, Gandi.
 
-Ce qui est prévu : fournisseurs DNS Gandi et Hetzner, révocation, ACME Renewal Information (ARI).
+Ce qui est prévu : fournisseur DNS Hetzner, révocation, ACME Renewal Information (ARI).
 
 FreeBSD est la plateforme cible.
 Le code reste compatible avec Linux et macOS.
@@ -243,6 +243,31 @@ POST   /domain/zone/example.net/refresh
 Bezel crée un enregistrement par valeur, supprime les seuls enregistrements qui portent la sienne, puis publie la zone (`refresh`).
 Il ne modifie jamais un enregistrement existant : aucune règle `PUT` n'est nécessaire.
 La clé générée par `beryl init ovh` convient aussi, mais ses droits sont bien plus larges.
+
+==== Gandi LiveDNS
+
+[source,toml]
+----
+[solvers.gandi]
+type = "dns"
+provider = "gandi"
+zones = ["example.net"]
+propagation_seconds = 60
+----
+
+Dans le coffre, sous le nom de Beryl :
+
+[source,toml]
+----
+[gandi]
+GANDI_PAT = "…"
+----
+
+Créez un jeton d'accès personnel dans votre compte Gandi (https://admin.gandi.net/organizations/, paramètres de l'organisation, « Personal Access Tokens »).
+Donnez-lui la seule permission « Gérer la configuration technique des domaines », limitez-le aux domaines concernés et fixez-lui une date d'expiration.
+
+LiveDNS ne sait que remplacer toutes les valeurs d'un nom : Bezel lit les valeurs en place, les réécrit avec la sienne, puis les réécrit sans elle, et supprime le nom quand il n'a plus de valeur.
+Deux écritures simultanées sur le même nom, par Bezel et par un autre outil, peuvent donc se gêner.
 
 === Scripts DNS
 

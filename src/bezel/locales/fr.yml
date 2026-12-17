@@ -273,6 +273,9 @@ preview:
   terms: "    attention : accept_terms n'est pas à true dans le compte « %{account} », l'autorité refusera sans doute"
 provider:
   api_error: "%{provider} : erreur de l'API (%{detail})"
+  gandi:
+    name: "Gandi LiveDNS"
+    token: "Jeton d'accès personnel Gandi, avec la seule permission « Gérer la configuration technique des domaines », limité aux domaines concernés"
   not_https: "Adresse refusée pour une API de fournisseur DNS : HTTPS est exigé (%{host})"
   ovh:
     application_key: "Clé d'application OVH (Application Key)"
