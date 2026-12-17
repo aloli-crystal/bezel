@@ -1,0 +1,57 @@
+= aloli-crystal/bezel
+:toc: left
+:toc-title: Contents
+
+ACME client for FreeBSD, written in Crystal, replacing acme.sh.
+
+== Install
+
+[source,yaml]
+----
+dependencies:
+  bezel:
+    github: aloli-crystal/bezel
+    version: "~> 0.1"
+----
+
+== Quickstart
+
+[source,crystal]
+----
+require "bezel"
+
+# … example to fill in …
+----
+
+== Status
+
+* *Version* : see https://github.com/aloli-crystal/bezel/releases[GitHub releases]
+* *Default branch* : `production`
+* *License* : MIT (see `LICENSE`)
+
+== Documentation
+
+* https://aloli-crystal.github.io/bezel/[Antora doc site] (upcoming)
+* `CHANGELOG.adoc` — version history
+* `CHANGELOG.fr.adoc` — French version
+
+== ALOLI conventions
+
+This shard follows the
+https://github.com/aloli-crystal[aloli-crystal/*] ecosystem
+conventions:
+
+* `VERSION` constant read at compile-time from `shard.yml` —
+  cannot drift.
+* CLI accepts `bezel help [<sub>]` (UX-standard equivalent
+  of `--help` + per-subcommand focus).
+* Default branch is `production` (never `main`).
+* SemVer 3-digit for original creations, 4-digit for ports of
+  Ruby gems.
+
+To start a new shard with these conventions, see
+https://github.com/aloli-crystal/shard-template[aloli-crystal/shard-template].
+
+== License
+
+MIT — see `LICENSE`.

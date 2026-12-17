@@ -1,0 +1,22 @@
+= Bezel
+:description: Shard Crystal pour bezel.
+
+Shard Crystal pour bezel.
+
+== Statut
+
+* *Version* : {page-component-display-version}
+* *Repo* : https://github.com/aloli-crystal/bezel[aloli-crystal/bezel]
+* *Licence* : MIT
+
+== Quickstart
+
+[source,crystal]
+----
+require "bezel"
+
+# … exemple d'utilisation …
+----
+
+Pour les détails, voir xref:usage.adoc[Utilisation] ou
+xref:api.adoc[API].
