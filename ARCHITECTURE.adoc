@@ -10,14 +10,27 @@ Il est court à ce stade et se complète lot par lot.
 
 == État actuel
 
-Seul le socle existe :
+Le socle et la couche de messages existent :
 
 [source]
 ----
 src/bezel.cr          module Bezel
+src/bezel/messages.cr couche de messages
+src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
 src/bezel/version.cr  version, lue dans shard.yml à la compilation
 src/cli.cr            ligne de commande : aide et version
 ----
+
+== Messages
+
+Un texte destiné à l'utilisateur s'écrit d'abord dans `src/bezel/locales/fr.yml`, puis dans `en.yml`, et s'affiche avec `Messages.t("clé.à.points", nom: valeur)`.
+
+* La clé est écrite en toutes lettres dans l'appel : `spec/messages_locales_spec.cr` vérifie qu'elle existe, qu'aucune clé n'est orpheline et qu'aucun texte n'est en dur dans le code.
+* `Messages.acme_error(code, params)` traduit une erreur du shard `acme`, avec les clés `acme.<code>`. Un code sans traduction donne un message générique qui cite le code.
+* `Messages.translate(clé, params)` sert quand la clé est déjà dans un objet, par exemple une erreur typée.
+* Les caractères de contrôle des paramètres sont remplacés à l'affichage, car certains viennent du réseau.
+* Le journal écrit la clé et les paramètres, pas le texte traduit.
+* La liste des langues embarquées vient du contenu du répertoire, lu à la compilation par la commande `ls`.
 
 == Organisation visée
 
@@ -31,7 +44,6 @@ Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans
 | `Bezel::Config` | Lecture et validation de la configuration TOML | L6
 | `Bezel::Store` | Arborescence, permissions, écritures atomiques, verrou | L6
 | `Bezel::Vault` | Lecture des identifiants dans le coffre `age` | L6b
-| `Bezel::Messages` | Messages en français et en anglais | L6c
 | `Bezel::Solver`, `Bezel::Solvers` | Solveurs de défi HTTP-01 et DNS-01 | L7, L8
 | `Bezel::Provider` | DSL et registre des fournisseurs DNS | L8c, L9
 | `Bezel::Renewal` | Seuil, décalage aléatoire, hook de déploiement | L10

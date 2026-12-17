@@ -1,0 +1,42 @@
+# Bezel messages in English. Same keys and parameters as fr.yml, which is
+# the reference language. Rules are in src/bezel/messages.cr.
+acme:
+  accountDoesNotExist: "The account does not exist at the certificate authority."
+  alreadyRevoked: "The certificate is already revoked."
+  badCSR: "The authority rejects the certificate signing request (CSR)."
+  badNonce: "The authority rejects the nonce of the request."
+  badPublicKey: "The authority does not accept this public key."
+  badRevocationReason: "The authority does not accept this revocation reason."
+  badSignatureAlgorithm: "The authority does not accept this signature algorithm."
+  caa: "A CAA record forbids this authority to issue the certificate."
+  compound: "The authority reports several errors."
+  connection: "The authority could not reach the server to validate."
+  dns: "The authority met a DNS error during validation."
+  externalAccountRequired: "The authority requires an external account binding (EAB)."
+  incorrectResponse: "The challenge response is not the one the authority expects."
+  invalidContact: "The authority rejects a contact address of the account."
+  malformed: "The authority considers the request malformed."
+  orderNotReady: "The order is not ready to be finalized."
+  rateLimited: "The rate limit of the authority is reached."
+  rejectedIdentifier: "The authority refuses to issue a certificate for this name."
+  serverInternal: "The authority met an internal error."
+  tls: "The authority met a TLS error during validation."
+  unauthorized: "The account lacks the required authorization."
+  unknown: "Unlisted ACME error (%{code})."
+  unsupportedContact: "The authority does not accept this kind of contact address."
+  unsupportedIdentifier: "The authority does not accept this kind of identifier."
+  userActionRequired: "The authority requires an action from you, described on its website."
+cli:
+  help_hint: "Use `bezel help` for the global help."
+  missing_argument: "Error: option %{option} expects a value"
+  missing_command: "Error: no subcommand given"
+  no_help_topic: "No help available for \"%{topic}\"."
+  option:
+    help: "Show this help"
+    version: "Show the version"
+  unknown_command: "Error: unknown subcommand \"%{command}\""
+  unknown_option: "Unknown option: %{option}"
+  usage: |-
+    Usage: bezel SUBCOMMAND [options]
+
+    Global options:

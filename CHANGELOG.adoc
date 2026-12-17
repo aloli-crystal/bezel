@@ -8,6 +8,27 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.2 — 2026-12-17
+
+Work package L6c: message layer.
+
+=== Added
+
+* `Bezel::Messages`: user-facing texts live in one YAML file per
+  language, embedded at compile time. French is the reference language.
+* English messages. The language comes from `LC_ALL`, `LC_MESSAGES`, then
+  `LANG`, and falls back to English.
+* Extra languages read from `/usr/local/share/bezel/locales`, or from the
+  directory named by `BEZEL_LOCALES_DIR`. An incomplete language is not
+  offered.
+* Translated messages for the ACME error codes of RFC 8555.
+* A clear error when an option lacks its value.
+
+=== Changed
+
+* The command line follows the user's language: without a French locale,
+  its texts are now in English.
+
 == v0.1.1 — 2026-12-17
 
 Work package L0: groundwork, no ACME feature yet.

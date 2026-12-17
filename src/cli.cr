@@ -3,31 +3,33 @@
 # Conventions de l'organisation : l'aide répond à `help`, `-h` et
 # `--help`, et toute option longue a une forme courte.
 #
-# Les textes destinés à l'utilisateur sont encore écrits en dur : ils
-# passeront par `Bezel::Messages` dans le lot L6c. N'en ajoutez pas
-# d'ici là.
+# Aucun texte destiné à l'utilisateur n'est écrit ici : ajoutez une clé
+# dans `src/bezel/locales/` et appelez `Bezel::Messages.t`.
 
 require "option_parser"
 require "./bezel"
 
+alias Messages = Bezel::Messages
+
 parser = OptionParser.new do |op|
-  op.banner = <<-BANNER
-    Usage : bezel SOUS-COMMANDE [options]
+  op.banner = Messages.t("cli.usage")
 
-    Options globales :
-    BANNER
-
-  op.on("-v", "--version", "Affiche la version") do
+  op.on("-v", "--version", Messages.t("cli.option.version")) do
     puts "bezel #{Bezel::VERSION}"
     exit 0
   end
-  op.on("-h", "--help", "Affiche cette aide") do
+  op.on("-h", "--help", Messages.t("cli.option.help")) do
     puts op
     exit 0
   end
 
   op.invalid_option do |flag|
-    STDERR.puts "Option inconnue : #{flag}"
+    STDERR.puts Messages.t("cli.unknown_option", option: flag)
+    STDERR.puts op
+    exit 1
+  end
+  op.missing_option do |flag|
+    STDERR.puts Messages.t("cli.missing_argument", option: flag)
     STDERR.puts op
     exit 1
   end
@@ -39,18 +41,18 @@ parser.parse(ARGV)
 
 case command = positional.first?
 when nil
-  STDERR.puts "Erreur : aucune sous-commande spécifiée"
+  STDERR.puts Messages.t("cli.missing_command")
   STDERR.puts parser
   exit 1
 when "help"
   if topic = positional[1]?.presence
-    STDERR.puts "Aide indisponible pour « #{topic} »."
-    STDERR.puts "Utilisez `bezel help` pour l'aide globale."
+    STDERR.puts Messages.t("cli.no_help_topic", topic: topic)
+    STDERR.puts Messages.t("cli.help_hint")
     exit 1
   end
   puts parser
 else
-  STDERR.puts "Erreur : sous-commande inconnue « #{command} »"
+  STDERR.puts Messages.t("cli.unknown_command", command: command)
   STDERR.puts parser
   exit 1
 end

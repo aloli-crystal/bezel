@@ -9,4 +9,5 @@ bezel --version
 ----
 
 `-h` et `--help` équivalent à `help`, et `-v` à `--version`.
+Les messages sont en français ou en anglais, selon `LC_ALL`, `LC_MESSAGES` ou `LANG`.
 Une sous-commande ou une option inconnue produit un message d'erreur et un code de sortie non nul.

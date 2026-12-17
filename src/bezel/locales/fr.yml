@@ -1,0 +1,46 @@
+# Textes de Bezel en français : langue de référence, toute clé existe ici.
+# Clés triées à chaque niveau ; paramètres %{nom} ; pluriels en sous-clés
+# one et other, choisies par count:. Règles dans src/bezel/messages.cr.
+#
+# acme : un texte par code d'erreur de la bibliothèque acme. Les codes sont
+# ceux de la RFC 8555, section 6.7.
+acme:
+  accountDoesNotExist: "Le compte n'existe pas chez l'autorité de certification."
+  alreadyRevoked: "Le certificat est déjà révoqué."
+  badCSR: "L'autorité refuse la demande de certificat (CSR)."
+  badNonce: "L'autorité refuse le nonce de la requête."
+  badPublicKey: "L'autorité n'accepte pas cette clé publique."
+  badRevocationReason: "L'autorité n'accepte pas ce motif de révocation."
+  badSignatureAlgorithm: "L'autorité n'accepte pas cet algorithme de signature."
+  caa: "Un enregistrement CAA interdit à cette autorité d'émettre le certificat."
+  compound: "Plusieurs erreurs sont signalées par l'autorité."
+  connection: "L'autorité n'a pas pu joindre le serveur à valider."
+  dns: "L'autorité a rencontré une erreur DNS pendant la validation."
+  externalAccountRequired: "L'autorité exige un compte externe (EAB)."
+  incorrectResponse: "La réponse au défi n'est pas celle que l'autorité attend."
+  invalidContact: "L'autorité refuse une adresse de contact du compte."
+  malformed: "L'autorité juge la requête mal formée."
+  orderNotReady: "La commande n'est pas prête à être finalisée."
+  rateLimited: "La limite de débit de l'autorité est atteinte."
+  rejectedIdentifier: "L'autorité refuse d'émettre un certificat pour ce nom."
+  serverInternal: "L'autorité a rencontré une erreur interne."
+  tls: "L'autorité a rencontré une erreur TLS pendant la validation."
+  unauthorized: "Le compte n'a pas l'autorisation nécessaire."
+  unknown: "Erreur ACME non répertoriée (%{code})."
+  unsupportedContact: "L'autorité n'accepte pas ce type d'adresse de contact."
+  unsupportedIdentifier: "L'autorité n'accepte pas ce type d'identifiant."
+  userActionRequired: "L'autorité demande une action de votre part, décrite sur son site."
+cli:
+  help_hint: "Utilisez `bezel help` pour l'aide globale."
+  missing_argument: "Erreur : l'option %{option} attend une valeur"
+  missing_command: "Erreur : aucune sous-commande spécifiée"
+  no_help_topic: "Aide indisponible pour « %{topic} »."
+  option:
+    help: "Affiche cette aide"
+    version: "Affiche la version"
+  unknown_command: "Erreur : sous-commande inconnue « %{command} »"
+  unknown_option: "Option inconnue : %{option}"
+  usage: |-
+    Usage : bezel SOUS-COMMANDE [options]
+
+    Options globales :

@@ -1,42 +1,13 @@
-# Spec d'intégration de la ligne de commande : compile `src/cli.cr` une
-# fois, puis lance le binaire. Un échec de compilation fait échouer
-# chaque exemple, avec la sortie du compilateur.
+# Spec d'intégration de la ligne de commande : lance le binaire compilé
+# depuis `src/cli.cr`.
 
 require "./spec_helper"
-require "file_utils"
 
-private TMP_DIR    = File.join(__DIR__, "tmp")
-private CLI_BINARY = File.join(TMP_DIR, "bezel-help-test")
-
-private class CliBuild
-  class_property error : String? = "binaire non compilé"
-end
-
-# Lance le binaire et rend {code de sortie, sortie standard, sortie d'erreur}.
-private def run_cli(args : Array(String) = [] of String) : {Int32, String, String}
-  if error = CliBuild.error
-    fail "src/cli.cr ne compile pas :\n#{error}"
-  end
-  stdout_buf = IO::Memory.new
-  stderr_buf = IO::Memory.new
-  status = Process.run(CLI_BINARY, args, output: stdout_buf, error: stderr_buf)
-  {status.exit_code, stdout_buf.to_s, stderr_buf.to_s}
+private def run_cli(args = [] of String, locale = "fr_FR.UTF-8") : {Int32, String, String}
+  Program.cli.run(args, locale)
 end
 
 describe "bezel (ligne de commande)" do
-  before_all do
-    Dir.mkdir_p(TMP_DIR)
-    source = File.join(__DIR__, "..", "src", "cli.cr")
-    output = IO::Memory.new
-    status = Process.run("crystal", ["build", "--no-color", source, "-o", CLI_BINARY],
-      output: output, error: output)
-    CliBuild.error = status.success? ? nil : output.to_s
-  end
-
-  after_all do
-    FileUtils.rm_rf(TMP_DIR)
-  end
-
   %w[help -h --help].each do |variant|
     it "`#{variant}` imprime l'usage global" do
       code, out_text, err_text = run_cli([variant])
@@ -81,5 +52,13 @@ describe "bezel (ligne de commande)" do
     code.should eq(1)
     out_text.should be_empty
     err_text.should contain("aucune sous-commande")
+  end
+
+  it "une locale anglaise ou absente donne l'anglais" do
+    ["en_US.UTF-8", "C", "de_DE.UTF-8"].each do |locale|
+      _, out_text, _ = run_cli(["help"], locale)
+      out_text.should contain("Usage: bezel SUBCOMMAND")
+      out_text.should contain("Show the version")
+    end
   end
 end

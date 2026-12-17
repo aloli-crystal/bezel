@@ -8,6 +8,28 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.2 — 2026-12-17
+
+Lot L6c : couche de messages.
+
+=== Ajouté
+
+* `Bezel::Messages` : les textes destinés à l'utilisateur sont dans un
+  fichier YAML par langue, embarqué à la compilation. Le français est la
+  langue de référence.
+* Messages en anglais. La langue vient de `LC_ALL`, `LC_MESSAGES`, puis
+  `LANG`, avec un repli sur l'anglais.
+* Langues supplémentaires lues dans `/usr/local/share/bezel/locales`, ou
+  dans le répertoire nommé par `BEZEL_LOCALES_DIR`. Une langue incomplète
+  n'est pas proposée.
+* Messages traduits pour les codes d'erreur ACME de la RFC 8555.
+* Une erreur claire quand il manque la valeur d'une option.
+
+=== Modifié
+
+* La ligne de commande suit la langue de l'utilisateur : sans locale
+  française, ses textes sont désormais en anglais.
+
 == v0.1.1 — 2026-12-17
 
 Lot L0 : socle, aucune fonctionnalité ACME pour l'instant.

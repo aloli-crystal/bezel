@@ -10,7 +10,7 @@ WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, et une commande `bezel` qui n'affiche que son aide et sa version.
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, et une commande `bezel` qui n'affiche que son aide et sa version.
 
 Ce qui est prévu, dans l'ordre :
 
@@ -49,7 +49,11 @@ bezel --version
 ----
 
 `-h` et `--help` équivalent à `help`, et `-v` à `--version`.
-Les messages n'existent qu'en français pour l'instant.
+
+Les messages sont en français ou en anglais, selon `LC_ALL`, `LC_MESSAGES` ou `LANG`.
+Pour ajouter une autre langue sans recompiler, copiez `src/bezel/locales/en.yml` vers `/usr/local/share/bezel/locales/<langue>.yml` et traduisez-le.
+`BEZEL_LOCALES_DIR` désigne un autre répertoire.
+Un fichier auquel il manque un message est ignoré, et Bezel reste en anglais.
 
 == Documentation
 
