@@ -1,0 +1,128 @@
+= Consignes aux agents : bezel
+:toc: left
+:toclevels: 2
+:sectnums:
+:lang: fr
+:source-highlighter: rouge
+
+Ce document s'adresse aux agents, et aux personnes, qui travaillent sur un lot du plan de portage de Bezel dans le dépôt `aloli-crystal/bezel`.
+Lisez-le en entier avant de commencer, puis lisez l'issue de votre lot et le plan complet : https://github.com/aloli-crystal/bezel/blob/production/docs/bezel-plan-de-portage.adoc[plan de portage].
+
+== Contexte
+
+Bezel est un client ACME écrit en Crystal pour FreeBSD, qui remplace `acme.sh`.
+Il est réparti en deux dépôts : `acme` (la bibliothèque du protocole) et `bezel` (le client en ligne de commande).
+Le travail est découpé en lots indépendants, chacun décrit dans une issue.
+Ce dépôt contient le client en ligne de commande.
+
+== Règles de travail
+
+* *Un lot, une branche, une demande de fusion.* Créez une branche à partir de `production`, nommée `lot-<id>-<mot-cle>` en minuscules et tirets (par exemple `lot-l1-libcrypto`), et ouvrez une seule demande de fusion pour le lot.
+* *Restez dans le périmètre du lot.* Si vous constatez un problème hors périmètre, ouvrez une issue au lieu de le corriger.
+* *Ne fusionnez jamais.* L'opérateur relit et fusionne chaque demande. Ne poussez jamais directement sur `production`.
+* *Aucune dépendance nouvelle sans accord.* Seules les dépendances annoncées dans le plan pour votre lot sont acceptées. Toute autre demande se pose dans la demande de fusion, sans l'ajouter.
+* *Aucun secret.* Ni clé, ni jeton, ni mot de passe dans le code, les tests, les journaux ou les messages d'erreur.
+* *N'inventez rien sur une API externe.* Vérifiez chaque point d'accès et chaque comportement dans la documentation officielle, et indiquez vos sources dans la demande de fusion.
+* *Jamais de requête réelle vers un service de production* (autorité ACME, API d'un hébergeur) depuis les tests. Les tests utilisent un transport simulé, un faux serveur ou Pebble.
+* *Noms de fichiers* en minuscules, sans accent, sans espace, sans `_`, avec des tirets pour seuls séparateurs. Cette règle vaut pour la documentation et les scripts ; les fichiers Crystal suivent les conventions du langage.
+* *Documentation en AsciiDoc.*
+* *Messages de commit en français*, au format `Version X.Y.Z : résumé`.
+* *Chaque demande de fusion met à jour* la version (troisième chiffre) dans `shard.yml`, ainsi que `CHANGELOG.adoc` et `CHANGELOG.fr.adoc`.
+
+== Démarche d'un lot
+
+. Lire l'issue du lot, le plan et ce document.
+. Créer la branche.
+. Écrire les tests en premier quand c'est possible.
+. Implémenter, en gardant les interfaces décrites dans `docs/contrats.adoc` (une fois le lot L0 fusionné).
+. Lancer les vérifications ci-dessous.
+. Mettre à jour la version et les changelogs.
+. Ouvrir la demande de fusion et vous arrêter.
+
+== Vérifications avant la demande de fusion
+
+Ces commandes sont celles de l'intégration continue.
+Elles doivent toutes réussir.
+
+[source,shell]
+----
+shards install && crystal tool format --check src/ spec/ && crystal spec --error-on-warnings && crystal run lib/ameba/bin/ameba.cr -- src spec
+----
+
+== Contenu de la demande de fusion
+
+La description, en français, contient quatre parties :
+
+* ce que fait le lot, en quelques lignes ;
+* ce qui n'est pas fait, avec la raison ;
+* les décisions prises, et leurs alternatives écartées ;
+* les questions pour l'opérateur.
+
+Ajoutez comment vérifier le résultat, et les sources consultées pour tout point qui dépend d'une API externe.
+
+== Quand vous arrêter et demander
+
+Arrêtez-vous et posez la question dans la demande de fusion, ou dans une issue, si :
+
+* l'issue et le plan se contredisent, ou laissent un choix ouvert qui change le résultat ;
+* le lot demande de modifier une interface figée dans `docs/contrats.adoc` ;
+* un lot dont vous dépendez n'est pas fusionné ;
+* vous ne pouvez pas vérifier un comportement d'API dans la documentation officielle.
+
+== Lots sensibles
+
+Les lots portant l'étiquette `sensible` (cryptographie, coffre de secrets, DNS-01, sécurité) sont relus par un second agent qui n'a pas participé à l'écriture, puis par l'opérateur.
+Pour ces lots :
+
+* n'écrivez aucune cryptographie vous-même : utilisez uniquement les fonctions de la bibliothèque système (libcrypto) ;
+* utilisez des vecteurs de test officiels quand ils existent ;
+* ne passez jamais un secret en argument de commande (il serait visible avec `ps`) ;
+* appelez les programmes externes sans passer par un interpréteur de commandes (`sh -c`) et sans interpoler de valeur dans une commande.
+
+== Particularités du dépôt `bezel`
+
+*Rôle.* Client en ligne de commande : configuration, coffre de secrets, solveurs de défis, fournisseurs DNS, renouvellement.
+
+*Règles propres.*
+
+* *Aucun texte destiné à l'utilisateur écrit en dur.* Tout passe par des clés de messages (`Bezel::Messages`, lot L6c), avec le français et l'anglais. Tant que le lot L6c n'est pas fusionné, n'ajoutez pas de texte utilisateur.
+* Le journal garde une clé stable et ses paramètres ; le message traduit n'est produit qu'à l'affichage.
+* La configuration est en TOML (shard `toml`). Elle contient des références à des noms de variables, jamais de valeurs secrètes.
+* Les identifiants des fournisseurs DNS viennent du coffre `age` (shard `secrets`), sous les mêmes noms de variables que Beryl : `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`, `GANDI_PAT`.
+* Les fournisseurs DNS s'écrivent avec le DSL du lot L8c : un fichier par fournisseur, qui s'enregistre tout seul, sans modifier le cœur.
+* Les hooks s'exécutent sans interpréteur de commandes, avec leurs paramètres en variables d'environnement ou en liste d'arguments.
+* Les dépendances annoncées dans le plan sont `acme`, `toml`, `secrets`, `i18n`, `api-ovh`, `api-gandi` et `api-hetzner` : chacune ne s'ajoute que dans le lot qui en a besoin.
+
+*Arborescence visée.*
+
+[source]
+----
+src/bezel/config      lecture TOML, validation
+src/bezel/vault       lecture des identifiants dans le coffre age
+src/bezel/store       arborescence, permissions, écritures atomiques, verrou
+src/bezel/messages    couche de messages
+src/bezel/solvers     webroot, standalone, hooks DNS, DNS par fournisseur
+src/bezel/provider    DSL de fournisseurs, registre, un fichier par fournisseur
+src/bezel/renewal     seuil, décalage aléatoire, hook de déploiement
+src/bezel/cli         sous-commandes
+----
+
+*Lots de ce dépôt.* L0, L6 (configuration et stockage), L6b (coffre age), L6c (messages), L7 (HTTP-01), L8 (DNS-01 et wildcard), L8b (alias DNS), L8c (DSL de fournisseurs), L9 (fournisseurs), L10 (CLI et renouvellement), L12 (port FreeBSD), puis L11, L13 et L14.
+Les lots L6b, L8 et L11 sont sensibles.
+
+*Parité avec Beryl.* La primitive `acme-cert` de Beryl pilote aujourd'hui `acme.sh`. Bezel doit couvrir ses méthodes (standalone, webroot, DNS), l'alias DNS, les hooks, le rechargement du service, la clé `ec-256` par défaut, le seuil de 30 jours et l'idempotence. Des codes de sortie distincts (émis, inchangé, erreur) sont attendus.
+
+== Précisions pour le lot L0 dans `bezel`
+
+Les dépôts ont été créés depuis `shard-template`.
+Le lot L0 doit les mettre en conformité avec les conventions de l'organisation :
+
+* dans `shard.yml`, remplacer l'auteur par `ALOLI sas <philippe@aloli.fr>`, passer `crystal` à `>= 1.19.1` et décommenter la cible `bezel` (point d'entrée `src/cli.cr`) ;
+* corriger l'adresse e-mail dans `LICENSE`, `README.adoc` et `README.fr.adoc` si elle y figure ;
+* supprimer `TEMPLATE.adoc`, qui décrit le template et non ce dépôt ;
+* conserver la commande `help` et ses options courtes, qui sont des conventions de l'organisation ;
+* remplacer le contenu d'exemple des README par une description exacte du projet, en anglais et en français ;
+* étendre la CI actuelle (Linux) à macOS, et proposer dans la demande de fusion une solution pour FreeBSD (par exemple l'action `vmactions/freebsd-vm`), sans l'activer avant l'accord de l'opérateur ;
+* écrire `docs/contrats.adoc` avec les interfaces du plan qui concernent ce dépôt (solveurs, fournisseurs DNS) ;
+* ajouter `SECURITY.adoc` et `ARCHITECTURE.adoc` (modèles courts, à compléter par les lots suivants) ;
+* vérifier que les vérifications ci-dessus passent.
