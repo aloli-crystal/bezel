@@ -1,0 +1,32 @@
+= Security Policy
+:toc: left
+:toc-title: Table of Contents
+:toclevels: 2
+
+== Current state
+
+Bezel is under construction.
+The `bezel` command only prints its help and its version: it does not issue certificates, store keys or read credentials yet.
+Do not rely on it to manage certificates.
+
+The planned security design (file permissions, credential vault, hooks, privileges) is described, in French, in the link:docs/bezel-plan-de-portage.adoc[porting plan].
+It is a plan, not a guarantee.
+This document will be completed as each part is implemented, and by the hardening work package (L11).
+
+== Supported versions
+
+Only the latest version on the `production` branch is supported.
+
+== Reporting a vulnerability
+
+Email philippe@aloli.fr with `[bezel][security]` in the subject.
+Please do not open a public issue, pull request or discussion for a suspected vulnerability.
+
+Please include:
+
+* the affected version (`bezel --version`) or commit;
+* the steps to reproduce;
+* the impact you expect;
+* whether you want to be credited.
+
+Never include a real key, token or password in a report.

@@ -1,15 +1,14 @@
 # Crystal
-/docs/        # output de `crystal docs` — on commit `doc/` (singulier) à la place
+# `crystal docs` écrit par défaut dans `docs/`, qui contient aussi les
+# documents AsciiDoc du projet : seuls ces derniers sont suivis.
+/docs/*
+!/docs/*.adoc
 /lib/
 /.shards/
 *.dwarf
 
-# Binaires compilés (jamais commités, cf. memory feedback_binaries_no_push)
-# Note : git ne peut pas ré-inclure un fichier dont le parent est exclu en bloc.
-# Donc on exclut le CONTENU de `/bin/` (avec `*`) et on ré-inclut explicitement
-# `bin/init` — sinon `!bin/init` est sans effet (le répertoire est filtré avant).
-/bin/*
-!/bin/init
+# Binaires compilés (jamais commités)
+/bin/
 
 # Editor / OS
 .vscode/

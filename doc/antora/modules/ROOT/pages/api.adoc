@@ -1,19 +1,6 @@
 = API
 
-[NOTE]
-====
-La documentation API est générée par `crystal docs` et publiée à
-côté de cette page Antora. À écrire au fur et à mesure du
-développement.
-====
+Bezel est un client en ligne de commande, pas une bibliothèque.
+La seule constante publique est `Bezel::VERSION`, lue dans `shard.yml` à la compilation.
 
-== Module principal
-
-* `Bezel::VERSION` — version du shard, lue au compile-time
-  depuis `shard.yml` (convention ALOLI, cf.
-  https://github.com/aloli-crystal/shard-template[note dans le
-  template]).
-
-== Classes / modules publics
-
-À documenter ici quand l'API se stabilise.
+Les interfaces internes partagées entre les lots sont décrites dans https://github.com/aloli-crystal/bezel/blob/production/docs/contrats.adoc[`docs/contrats.adoc`].

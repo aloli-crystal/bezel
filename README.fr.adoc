@@ -1,56 +1,77 @@
-= aloli-crystal/bezel
+= Bezel
 :toc: left
 :toc-title: Sommaire
+:lang: fr
 
-Shard Crystal pour bezel.
+Client ACME (Let's Encrypt et autres autorités de certification) en ligne de commande, écrit en Crystal pour FreeBSD.
+Il est destiné à remplacer `acme.sh`.
+
+WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
+
+== État
+
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, et une commande `bezel` qui n'affiche que son aide et sa version.
+
+Ce qui est prévu, dans l'ordre :
+
+. HTTP-01 en mode webroot, émission et renouvellement, configuration TOML, messages en français et en anglais.
+. HTTP-01 en mode standalone, hook de déploiement, intégration à `periodic(8)`, identifiants lus dans un coffre `age`.
+. DNS-01 par scripts de hook, certificats wildcard, mode alias DNS.
+. Fournisseurs DNS intégrés : OVH, Gandi et Hetzner.
+. Révocation et ACME Renewal Information (ARI).
+
+FreeBSD est la plateforme cible.
+Le code est prévu pour rester compatible avec Linux et macOS.
+
+Le protocole ACME lui-même relève d'une bibliothèque séparée, https://github.com/aloli-crystal/acme[aloli-crystal/acme].
 
 == Installation
 
-[source,yaml]
-----
-dependencies:
-  bezel:
-    github: aloli-crystal/bezel
-    version: "~> 0.1"
-----
+Il faut Crystal 1.19.1 ou plus, et Shards.
 
-== Démarrage rapide
-
-[source,crystal]
+[source,shell]
 ----
-require "bezel"
-
-# … exemple à compléter …
+git clone https://github.com/aloli-crystal/bezel.git
+(cd bezel && shards build --release)
+mkdir -p ~/bin
+ln -s "$PWD/bezel/bin/bezel" ~/bin/
 ----
 
-== Statut
+`~/bin` doit être dans votre `PATH`.
+Après une mise à jour, relancez `shards build --release` : le lien reste valable.
 
-* *Version* : voir https://github.com/aloli-crystal/bezel/releases[releases GitHub]
-* *Branche par défaut* : `production`
-* *Licence* : MIT (voir `LICENSE`)
+== Utilisation
+
+[source,shell]
+----
+bezel help
+bezel --version
+----
+
+`-h` et `--help` équivalent à `help`, et `-v` à `--version`.
+Les messages n'existent qu'en français pour l'instant.
 
 == Documentation
 
-* https://aloli-crystal.github.io/bezel/[Site documentaire Antora] (à venir)
-* `CHANGELOG.fr.adoc` — historique des versions
-* `CHANGELOG.adoc` — version anglaise
+* `ARCHITECTURE.adoc` : organisation du code
+* `SECURITY.adoc` : politique de sécurité (en anglais)
+* `docs/bezel-plan-de-portage.adoc` : plan de portage
+* `docs/contrats.adoc` : interfaces partagées entre les lots
+* `CHANGELOG.fr.adoc` : historique des versions
 
-== Conventions ALOLI
+== Développement
 
-Ce shard suit les conventions de l'écosystème
-https://github.com/aloli-crystal[aloli-crystal/*] :
+[source,shell]
+----
+shards install
+crystal tool format --check src/ spec/
+crystal spec --error-on-warnings
+crystal run lib/ameba/bin/ameba.cr -- src spec
+----
 
-* Constante `VERSION` lue au compile-time depuis `shard.yml` —
-  pas de désynchro possible.
-* CLI : `bezel help [<sub>]` (équivalent UX standard de
-  `--help` + focus par sous-commande).
-* Branche par défaut `production` (pas `main`).
-* Versioning SemVer 3-chiffres pour création, 4-chiffres pour
-  portage de gem Ruby.
-
-Pour démarrer un nouveau shard avec ces conventions :
-https://github.com/aloli-crystal/shard-template[aloli-crystal/shard-template].
+La branche par défaut est `production`.
+Le numéro de version n'est écrit que dans `shard.yml`.
 
 == Licence
 
-MIT — voir `LICENSE`.
+MIT, voir `LICENSE`.

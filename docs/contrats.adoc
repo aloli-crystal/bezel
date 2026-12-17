@@ -1,0 +1,184 @@
+= Contrats entre lots : bezel
+:toc: left
+:toclevels: 2
+:sectnums:
+:lang: fr
+:source-highlighter: rouge
+
+Ce document fixe les interfaces dont plusieurs lots de `bezel` dépendent, pour que ces lots avancent en parallèle.
+Il reprend les sections « Contrats entre lots » et « Fournisseurs DNS » du link:bezel-plan-de-portage.adoc[plan de portage], et ne contient que ce qui concerne ce dépôt.
+Les interfaces de la bibliothèque du protocole sont dans le dépôt `aloli-crystal/acme`.
+
+Aucune de ces interfaces n'existe encore dans `src/` : chacune est écrite par son lot.
+
+== Comment lire ce document
+
+* <<fige,Interfaces figées par le plan>> : tout vient du plan. Un lot qui a besoin d'y toucher s'arrête et demande l'accord de l'opérateur.
+* <<propositions,Propositions à valider par l'opérateur>> : des compléments, là où le plan se tait. Ces points sont numérotés de P1 à P6. *Ils ne sont pas figés tant que l'opérateur ne les a pas validés.*
+
+[[fige]]
+== Interfaces figées par le plan
+
+=== Solveurs et capacité DNS
+
+`Bezel::Solver` est la classe abstraite des solveurs de défi.
+`Bezel::Solvers` est l'espace de noms de leurs implémentations : `Webroot`, `Standalone`, `DnsHook` et `DnsProvider`.
+
+[source,crystal]
+----
+module Bezel
+  # Un solveur sait publier puis retirer la preuve d'un défi.
+  abstract class Solver
+    abstract def present(domain : String, token : String, key_authorization : String) : Nil
+    abstract def cleanup(domain : String, token : String, key_authorization : String) : Nil
+  end
+
+  module Provider
+    # Capacité DNS, comme dans Beryl : l'unité de travail est le rrset.
+    module Dns
+      abstract def records(zone : String, name : String? = nil, type : String? = nil) : Array(DnsEntry)
+      abstract def replace_rrset!(zone : String, name : String, type : String,
+                                  values : Array(String), ttl : Int32? = nil) : Nil
+
+      def refresh_zone!(zone : String) : Nil
+      end
+
+      # Verbes propres à ACME, avec une version par défaut (lecture puis
+      # remplacement). Un fournisseur dont l'API sait ajouter ou retirer une
+      # valeur de façon atomique les redéfinit.
+      def add_value!(zone : String, name : String, type : String, value : String) : Nil
+        # lit le rrset, ajoute la valeur, appelle replace_rrset!
+      end
+
+      def remove_value!(zone : String, name : String, type : String, value : String) : Nil
+        # lit le rrset, retire la valeur, appelle replace_rrset!
+      end
+    end
+  end
+end
+----
+
+Les corps vides de `add_value!` et `remove_value!` sont ceux du plan : ils fixent la signature, et le lot L8c écrit le comportement décrit en commentaire.
+Le type `DnsEntry` est utilisé par le plan sans y être défini : voir la proposition <<p1,P1>>.
+
+[cols="1,1,3",options="header"]
+|===
+| Verbe | Statut | Rôle
+
+| `records` | obligatoire | Lit les enregistrements d'une zone, filtrés par nom et par type s'ils sont donnés.
+| `replace_rrset!` | obligatoire | Remplace l'ensemble des valeurs d'un couple (nom, type).
+| `refresh_zone!` | facultatif | Publie la zone, chez les fournisseurs qui le demandent (OVH). Sans effet par défaut.
+| `add_value!` | version par défaut | Ajoute une valeur sans écraser les autres.
+| `remove_value!` | version par défaut | Retire une valeur sans toucher aux autres.
+|===
+
+=== Valeur TXT de DNS-01
+
+La valeur du TXT est le condensé SHA-256 de la key authorization, encodé en base64url.
+Le nom de l'enregistrement est `_acme-challenge.<domaine>`.
+
+La RFC 8555 précise l'encodage : les caractères `=` de fin sont retirés (section 6.1), et le défi DNS-01 est décrit en section 8.4.
+La valeur compte donc toujours 43 caractères.
+
+Le calcul des valeurs de défi relève de `Acme::Challenge`, dans la bibliothèque `acme` : `bezel` ne le réécrit pas.
+
+=== Deux valeurs sur le même nom
+
+Pour `example.net` et `{asterisk}.example.net` dans le même certificat, l'autorité demande *deux* valeurs TXT sur le *même* nom `_acme-challenge.example.net`.
+
+* Publier une preuve *ajoute* une valeur : celle de l'autre défi reste en place.
+* Retirer une preuve ne retire *que la sienne*.
+* Chaque fournisseur est testé sur ce cas.
+* La version par défaut de `add_value!` n'est pas atomique : deux émissions simultanées dans la même zone peuvent se gêner. Un fournisseur dont l'API ajoute une valeur de façon atomique redéfinit ce verbe (Hetzner, et OVH par la création d'enregistrement).
+
+=== DSL de fournisseurs
+
+Un fournisseur est une classe qui hérite de `Bezel::Provider::Base`, inclut `Dns` et se décrit avec cinq macros : `provider`, `api_error`, `client`, `credential` et `help_url`.
+
+[source,crystal]
+----
+class Bezel::Provider::Gandi < Bezel::Provider::Base
+  include Dns
+
+  provider :gandi, "Gandi LiveDNS"
+  api_error GandiApi::ApiError
+  client(GandiApi::Client) { GandiApi::Client.new(token: credential(:token)) }
+  credential :token, env: "GANDI_PAT", secret: true,
+    help: "Personal Access Token Gandi pouvant gérer la configuration technique des domaines"
+  help_url "https://admin.gandi.net/"
+
+  def records(zone, name = nil, type = nil) : Array(DnsEntry)
+    # lit les rrsets via le shard api-gandi
+  end
+
+  def replace_rrset!(zone, name, type, values, ttl = nil) : Nil
+    # écrit le rrset via le shard api-gandi
+  end
+end
+----
+
+* Un fichier par fournisseur, qui s'enregistre tout seul : ni liste ni `case` à modifier dans le cœur.
+* Un fournisseur auquel il manque un verbe obligatoire ne compile pas.
+* La configuration désigne le fournisseur par son nom (`provider = "gandi"`).
+* `credential` lit sa valeur dans le coffre (lot L6b), jamais dans la configuration.
+* Les noms de variables sont ceux de Beryl : `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`, `GANDI_PAT`.
+
+[[propositions]]
+== Propositions à valider par l'opérateur
+
+[[p1]]
+=== P1 : définition de `DnsEntry`
+
+Le plan emploie `DnsEntry` sans le définir.
+La proposition reprend les champs de `Beryl::DnsEntry` (`beryl-cli`, fichier `src/beryl/dns_zone.cr`), placés de la même façon à la racine du module.
+
+[source,crystal]
+----
+module Bezel
+  # Un enregistrement DNS, indépendant du fournisseur.
+  record DnsEntry, name : String, type : String, value : String, ttl : Int32? = nil
+end
+----
+
+=== P2 : conventions de noms et de valeurs
+
+Ce sont celles de Beryl, pour qu'un adaptateur se transpose sans conversion.
+
+* `name` est relatif à la zone ; la chaîne vide désigne le sommet de la zone.
+* `type` est en majuscules.
+* `ttl` à `nil` signifie le TTL par défaut.
+* `replace_rrset!` avec une liste vide supprime le rrset.
+* Une valeur TXT *écrite* est en présentation de fichier de zone, donc entre guillemets. Une valeur *lue* est rendue telle que le fournisseur la donne, avec ou sans guillemets : `add_value!` et `remove_value!` comparent donc sans tenir compte des guillemets.
+
+=== P3 : `domain` ne porte jamais le préfixe `{asterisk}.`
+
+`present` et `cleanup` reçoivent l'identifiant de l'autorisation, que la RFC 8555 (section 7.1.3) impose sans `{asterisk}.`.
+Pour `example.net` et `{asterisk}.example.net`, `present` est donc appelé deux fois avec le même `domain`, et deux `token` et `key_authorization` différents.
+
+=== P4 : `cleanup` accepte une preuve absente
+
+Le plan demande un nettoyage garanti même en cas d'erreur (lot L7).
+`cleanup` peut donc suivre un `present` qui a échoué, et ne lève pas d'erreur si la preuve n'est plus là.
+
+=== P5 : qui appelle `refresh_zone!`
+
+Le solveur `DnsProvider` appelle `refresh_zone!` après une écriture.
+Les verbes du fournisseur ne le font pas eux-mêmes, comme dans Beryl.
+
+=== P6 : paramètres des macros
+
+Le plan montre les macros par l'exemple.
+La proposition reprend les paramètres des macros de Beryl (`src/beryl/adapter/abstract.cr`).
+
+[cols="2,3",options="header"]
+|===
+| Macro | Paramètres
+
+| `provider` | `name`, `display_name`
+| `api_error` | `klass`
+| `client` | `type`, et un bloc qui construit le client
+| `credential` | `key`, `env`, `help`, `secret = false`, `optional = false`, `default = nil`
+| `help_url` | `url`
+|===
+
+Deux noms diffèrent de Beryl, parce que le plan les écrit ainsi : la macro `provider` (`adapter` dans Beryl) et la classe `Base` (`Abstract` dans Beryl).

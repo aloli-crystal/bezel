@@ -8,6 +8,40 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.1 — 2026-12-17
+
+Lot L0 : socle, aucune fonctionnalité ACME pour l'instant.
+
+=== Ajouté
+
+* Cible `bezel` dans `shard.yml`, construite depuis `src/cli.cr`.
+* `docs/contrats.adoc` : interfaces partagées entre les lots.
+* `ARCHITECTURE.adoc` et `SECURITY.adoc`, à compléter par les lots
+  suivants.
+* Intégration continue : macOS, `crystal build --release`, et la
+  version minimale de Crystal (1.19.1) sous Linux.
+* `shard.lock`.
+
+=== Modifié
+
+* Crystal 1.19.1 ou plus est requis.
+* Auteur : ALOLI sas.
+* Les README et les pages Antora décrivent le projet et non plus le
+  template.
+* Le spec de la ligne de commande échoue si le binaire ne compile pas,
+  et vérifie les codes de sortie.
+
+=== Corrigé
+
+* `.gitignore` ignore réellement la sortie de `crystal docs` dans
+  `docs/`, et garde les documents AsciiDoc.
+
+=== Supprimé
+
+* `TEMPLATE.adoc` et les exemples du template dans l'aide en ligne.
+* `display_version` dans `doc/antora/antora.yml`, qui répétait le
+  numéro de version.
+
 == v0.1.0 — 2026-12-17
 
 === Ajouté

@@ -1,0 +1,45 @@
+= bezel : architecture
+:toc: left
+:toc-title: Table des matières
+:toclevels: 2
+:lang: fr
+:source-highlighter: rouge
+
+Ce document décrit l'organisation du code.
+Il est court à ce stade et se complète lot par lot.
+
+== État actuel
+
+Seul le socle existe :
+
+[source]
+----
+src/bezel.cr          module Bezel
+src/bezel/version.cr  version, lue dans shard.yml à la compilation
+src/cli.cr            ligne de commande : aide et version
+----
+
+== Organisation visée
+
+`bezel` est le client en ligne de commande.
+Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans le dépôt `aloli-crystal/acme`.
+
+[cols="1,3,1",options="header"]
+|===
+| Module | Rôle prévu | Lot
+
+| `Bezel::Config` | Lecture et validation de la configuration TOML | L6
+| `Bezel::Store` | Arborescence, permissions, écritures atomiques, verrou | L6
+| `Bezel::Vault` | Lecture des identifiants dans le coffre `age` | L6b
+| `Bezel::Messages` | Messages en français et en anglais | L6c
+| `Bezel::Solver`, `Bezel::Solvers` | Solveurs de défi HTTP-01 et DNS-01 | L7, L8
+| `Bezel::Provider` | DSL et registre des fournisseurs DNS | L8c, L9
+| `Bezel::Renewal` | Seuil, décalage aléatoire, hook de déploiement | L10
+| `Bezel::CLI` | Sous-commandes | L10
+|===
+
+== Décisions
+
+* Les interfaces partagées entre lots sont dans link:docs/contrats.adoc[`docs/contrats.adoc`].
+* Les décisions de conception et leurs raisons sont dans le link:docs/bezel-plan-de-portage.adoc[plan de portage].
+* Le numéro de version n'est écrit que dans `shard.yml`.

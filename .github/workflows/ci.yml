@@ -5,19 +5,21 @@ on:
   pull_request:
     branches: [production]
 
+permissions:
+  contents: read
+
 jobs:
-  # NB : sur le repo `shard-template` lui-même, ces jobs sont
-  # désactivés — les sources contiennent encore les placeholders
-  # `bezel` / `Bezel` qui sont des mots réservés Crystal et
-  # empêchent toute compilation. La validation du template passe par
-  # le workflow `template-self-test.yml` qui exécute `bin/init` puis
-  # rejoue ces mêmes étapes sur le résultat. `bin/init` supprime ce
-  # workflow au bootstrap d'un nouveau shard.
-  spec:
-    if: github.event.repository.name != 'shard-template'
+  # 1.21.1 : version de référence. 1.19.1 : version minimale annoncée
+  # par `shard.yml`.
+  linux:
+    name: Linux (Crystal ${{ matrix.crystal }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        crystal: ["1.21.1", "1.19.1"]
     container:
-      image: crystallang/crystal:1.21.1
+      image: crystallang/crystal:${{ matrix.crystal }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,24 +33,51 @@ jobs:
       - name: Install dependencies
         run: shards install
 
+      # Le formateur peut changer d'une version de Crystal à l'autre :
+      # seule la version de référence fait foi.
       - name: Format check
+        if: matrix.crystal == '1.21.1'
         run: crystal tool format --check src/ spec/
 
       - name: Run specs
         run: crystal spec --error-on-warnings
 
       - name: Run ameba
-        # ameba 1.6 fournissait un `postinstall` qui compilait `bin/ameba` dans
-        # le projet consommateur ; la 1.7 l'a supprimé, comme son TODO
-        # l'annonçait. On l'invoque depuis ses sources, ce qui fonctionne
-        # quelle que soit la version résolue.
+        # ameba 1.7 ne fournit plus de `bin/ameba` précompilé : on
+        # l'invoque depuis ses sources.
+        if: matrix.crystal == '1.21.1'
         run: crystal run lib/ameba/bin/ameba.cr -- src spec
+
+      - name: Build release
+        run: mkdir -p bin && crystal build --release src/cli.cr -o bin/bezel
+
+  macos:
+    name: macOS (Crystal 1.21.1)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: "1.21.1"
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Format check
+        run: crystal tool format --check src/ spec/
+
+      - name: Run specs
+        run: crystal spec --error-on-warnings
+
+      - name: Build release
+        run: mkdir -p bin && crystal build --release src/cli.cr -o bin/bezel
 
   # Vérifie que la VERSION lue au compile-time est cohérente avec
   # shard.yml. La règle existe via le spec, mais on la double ici
   # pour échouer tôt si jamais le macro `read_file` régresse.
   version-coherence:
-    if: github.event.repository.name != 'shard-template'
     runs-on: ubuntu-latest
     container:
       image: crystallang/crystal:1.21.1
@@ -57,10 +86,6 @@ jobs:
       - name: Install dependencies
         run: shards install
       - name: Compile-time VERSION matches shard.yml
-        # Les tokens `bezel` et `Bezel` sont substitués par
-        # `bin/init` dans tous les fichiers (ce workflow inclus) au
-        # bootstrap. Sur le repo `shard-template` lui-même ce job ne
-        # tourne pas (cf. `if:` au niveau du job).
         run: |
           YML_VERSION=$(grep '^version:' shard.yml | awk '{print $2}')
           BIN_VERSION=$(crystal eval 'require "./src/bezel"; puts Bezel::VERSION')

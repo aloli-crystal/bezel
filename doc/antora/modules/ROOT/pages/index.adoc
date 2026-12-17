@@ -1,22 +1,12 @@
 = Bezel
-:description: Shard Crystal pour bezel.
+:description: Client ACME en ligne de commande pour FreeBSD, écrit en Crystal.
 
-Shard Crystal pour bezel.
+Client ACME (Let's Encrypt et autres autorités de certification) en ligne de commande, écrit en Crystal pour FreeBSD.
+Il est destiné à remplacer `acme.sh`.
 
-== Statut
+WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
+La commande `bezel` n'affiche que son aide et sa version.
 
-* *Version* : {page-component-display-version}
-* *Repo* : https://github.com/aloli-crystal/bezel[aloli-crystal/bezel]
+* *Version* : voir l'xref:changelog.adoc[historique]
+* *Dépôt* : https://github.com/aloli-crystal/bezel[aloli-crystal/bezel]
 * *Licence* : MIT
-
-== Quickstart
-
-[source,crystal]
-----
-require "bezel"
-
-# … exemple d'utilisation …
-----
-
-Pour les détails, voir xref:usage.adoc[Utilisation] ou
-xref:api.adoc[API].

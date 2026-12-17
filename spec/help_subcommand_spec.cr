@@ -1,64 +1,85 @@
-# Spec d'intégration pour la sous-commande `help` du CLI.
-# Convention UX ALOLI — cf. `feedback_cli_help_subcommand.md`.
-#
-# Ce spec compile le binaire CLI une fois (dans before_all) puis
-# shell-out aux 4 variantes : `help`, `help <sub>`, `help <inconnu>`,
-# `-h` / `--help`.
-#
-# Si vous décidez que ce shard n'aura PAS de CLI, supprimez ce
-# fichier et `src/cli.cr`, et laissez le `targets:` du shard.yml
-# commenté.
+# Spec d'intégration de la ligne de commande : compile `src/cli.cr` une
+# fois, puis lance le binaire. Un échec de compilation fait échouer
+# chaque exemple, avec la sortie du compilateur.
 
 require "./spec_helper"
 require "file_utils"
 
-describe "bezel help" do
-  cli_binary = File.join(__DIR__, "tmp", "bezel-help-test")
+private TMP_DIR    = File.join(__DIR__, "tmp")
+private CLI_BINARY = File.join(TMP_DIR, "bezel-help-test")
 
+private class CliBuild
+  class_property error : String? = "binaire non compilé"
+end
+
+# Lance le binaire et rend {code de sortie, sortie standard, sortie d'erreur}.
+private def run_cli(args : Array(String) = [] of String) : {Int32, String, String}
+  if error = CliBuild.error
+    fail "src/cli.cr ne compile pas :\n#{error}"
+  end
+  stdout_buf = IO::Memory.new
+  stderr_buf = IO::Memory.new
+  status = Process.run(CLI_BINARY, args, output: stdout_buf, error: stderr_buf)
+  {status.exit_code, stdout_buf.to_s, stderr_buf.to_s}
+end
+
+describe "bezel (ligne de commande)" do
   before_all do
-    Dir.mkdir_p(File.dirname(cli_binary))
-    src = File.join(__DIR__, "..", "src", "cli.cr")
-    err_buf = IO::Memory.new
-    Process.run("crystal", ["build", src, "-o", cli_binary],
-      output: Process::Redirect::Close, error: err_buf)
+    Dir.mkdir_p(TMP_DIR)
+    source = File.join(__DIR__, "..", "src", "cli.cr")
+    output = IO::Memory.new
+    status = Process.run("crystal", ["build", "--no-color", source, "-o", CLI_BINARY],
+      output: output, error: output)
+    CliBuild.error = status.success? ? nil : output.to_s
   end
 
   after_all do
-    FileUtils.rm_rf(File.dirname(cli_binary))
+    FileUtils.rm_rf(TMP_DIR)
   end
 
-  it "`help` sans argument imprime l'usage global" do
-    pending! "binaire CLI absent (pas de CLI ?)" unless File.exists?(cli_binary)
-    buf = IO::Memory.new
-    status = Process.run(cli_binary, ["help"], output: buf, error: buf)
-    status.success?.should be_true
-    buf.to_s.should contain("Usage")
-  end
-
-  it "accepte aussi `-h` et `--help` comme alias positionnels" do
-    pending! "binaire CLI absent" unless File.exists?(cli_binary)
-    %w[-h --help].each do |variant|
-      buf = IO::Memory.new
-      status = Process.run(cli_binary, [variant], output: buf, error: buf)
-      status.success?.should be_true
-      buf.to_s.should contain("Usage")
+  %w[help -h --help].each do |variant|
+    it "`#{variant}` imprime l'usage global" do
+      code, out_text, err_text = run_cli([variant])
+      code.should eq(0)
+      out_text.should contain("Usage : bezel")
+      err_text.should be_empty
     end
   end
 
-  it "`help <inconnu>` retourne une erreur claire (quand sous-commandes définies)" do
-    pending! "binaire CLI absent" unless File.exists?(cli_binary)
-    buf = IO::Memory.new
-    err_buf = IO::Memory.new
-    status = Process.run(cli_binary, ["help", "foobar"], output: buf, error: err_buf)
-    # Si valid_subs est vide (template fraîchement initialisé), foobar passera
-    # car `[].includes?("foobar")` est false → erreur, OK.
-    # Si valid_subs est peuplé, foobar échoue clairement aussi.
-    if status.success?
-      # Cas template vierge : on accepte que `help foobar` soit toléré
-      # tant que valid_subs n'est pas peuplé.
-      buf.to_s.should contain("Usage")
-    else
-      err_buf.to_s.should contain("Aide indisponible")
+  %w[-v --version].each do |variant|
+    it "`#{variant}` imprime la version de shard.yml" do
+      code, out_text, err_text = run_cli([variant])
+      code.should eq(0)
+      out_text.should eq("bezel #{Bezel::VERSION}\n")
+      err_text.should be_empty
     end
+  end
+
+  it "`help <inconnu>` échoue avec un message clair" do
+    code, out_text, err_text = run_cli(["help", "foobar"])
+    code.should eq(1)
+    out_text.should be_empty
+    err_text.should contain("Aide indisponible pour « foobar »")
+  end
+
+  it "une sous-commande inconnue échoue avec un message clair" do
+    code, out_text, err_text = run_cli(["foobar"])
+    code.should eq(1)
+    out_text.should be_empty
+    err_text.should contain("sous-commande inconnue « foobar »")
+  end
+
+  it "une option inconnue échoue avec un message clair" do
+    code, out_text, err_text = run_cli(["--foobar"])
+    code.should eq(1)
+    out_text.should be_empty
+    err_text.should contain("Option inconnue : --foobar")
+  end
+
+  it "l'absence de sous-commande est une erreur" do
+    code, out_text, err_text = run_cli
+    code.should eq(1)
+    out_text.should be_empty
+    err_text.should contain("aucune sous-commande")
   end
 end

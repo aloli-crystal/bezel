@@ -1,13 +1,9 @@
 require "./bezel/version"
 
-# ACME client for FreeBSD, written in Crystal, replacing acme.sh.
+# Client ACME en ligne de commande pour FreeBSD, destiné à remplacer
+# `acme.sh`.
 #
-# Quick start :
-#
-# ```
-# require "bezel"
-#
-# # ... usage example ...
-# ```
+# Les interfaces figées entre lots sont décrites dans
+# `docs/contrats.adoc`.
 module Bezel
 end

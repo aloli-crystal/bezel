@@ -1,23 +1,12 @@
 = Utilisation
 
-== Cas d'usage principaux
-
-[source,crystal]
-----
-require "bezel"
-
-# Exemple : à remplir lors de l'écriture du shard.
-----
-
-== En CLI (si applicable)
+Seules l'aide et la version sont disponibles pour l'instant.
 
 [source,shell]
 ----
-bezel --help
 bezel help
-bezel help <sous-commande>
+bezel --version
 ----
 
-Convention UX ALOLI : tout CLI accepte `<cmd> help [<sub>]` en
-positionnel (équivalent à `--help`/`-h`, focus sur une
-sous-commande quand un argument est fourni).
+`-h` et `--help` équivalent à `help`, et `-v` à `--version`.
+Une sous-commande ou une option inconnue produit un message d'erreur et un code de sortie non nul.

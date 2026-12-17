@@ -1,25 +1,21 @@
 name: bezel
-version: 0.1.0
+version: 0.1.1
 
 description: |
   ACME client for FreeBSD, written in Crystal, replacing acme.sh.
 
 authors:
-  - Philippe Nénert <me+github@papilip.me>
+  - ALOLI sas <philippe@aloli.fr>
 
-crystal: ">= 1.10.0"
+crystal: ">= 1.19.1"
 
 license: MIT
 
-dependencies:
-  # ajouter ici (cf. README pour les dépendances aloli-crystal/* courantes)
+targets:
+  bezel:
+    main: src/cli.cr
 
 development_dependencies:
   ameba:
     github: crystal-ameba/ameba
     version: "~> 1.7"
-
-# Décommenter pour exposer un binaire CLI :
-# targets:
-#   bezel:
-#     main: src/cli.cr

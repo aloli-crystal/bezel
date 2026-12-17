@@ -7,13 +7,15 @@
 #
 # Convention ALOLI :
 # * `name` = nom kebab-case du shard (= dossier du repo)
-# * `version` = "main" pour suivre la branche de production
+# * `version` nulle (`~`) = composant sans version, qui suit la branche
+#   `production`
+# * pas de `display_version` : le numéro de version n'est écrit que dans
+#   `shard.yml`
 # * `nav` pointe sur le fichier de navigation latérale
 
 name: bezel
 title: Bezel
-version: ~  # null = composant unversioned, suit toujours la prod
-display_version: 0.1.0
+version: ~
 start_page: ROOT:index.adoc
 nav:
   - modules/ROOT/nav.adoc
