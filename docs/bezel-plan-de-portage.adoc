@@ -55,7 +55,7 @@ Ce document fixe les décisions prises, propose une architecture, découpe le tr
 | Gérés comme dans Beryl, avec un DSL : ajouter un fournisseur, c'est écrire un fichier, sans toucher au code du programme (voir <<fournisseurs>>).
 
 | Messages
-| Une couche d'abstraction (clés symboliques, shard `i18n`) avec le français et l'anglais, et la possibilité d'ajouter d'autres langues sans toucher au code (voir <<messages>>).
+| Une couche d'abstraction (clés symboliques, module repris de Beryl) avec le français et l'anglais, et la possibilité d'ajouter d'autres langues sans toucher au code (voir <<messages>>).
 
 | Secrets
 | Coffre TOML chiffré avec `age`, comme Beryl, via le shard `secrets`. Le schéma d'identité du serveur reste à choisir (voir <<identite>>).
@@ -113,7 +113,7 @@ Le jalon 0.1 suffit déjà à remplacer Certbot en mode webroot sur vos serveurs
 * *Binaire `age`.* Le shard `secrets` appelle les programmes `age`, `age-keygen` et `openssl` : ce sont des dépendances d'exécution (paquet `security/age`). Faut-il les accepter pour la v1, ou prévoir plus tard un déchiffrement age natif (voir <<evolutions>>) ?
 * *Nom du shard.* Vérifier que `acme` ne rentre pas en collision avec un shard existant sur shards.info.
 * *Hook de déploiement.* Quel utilisateur l'exécute, et comment recharger un service qui demande des privilèges ? Beryl utilise aujourd'hui `sudo service nginx reload`.
-* *Format des fichiers de langue.* Le shard `i18n` lit aujourd'hui du YAML, ce qui ajoute libyaml au binaire. Recommandation : lui faire lire du TOML (votre shard `toml`, déjà utilisé par Bezel), en gardant YAML pour ses autres usages (voir <<messages>>).
+* *Format des fichiers de langue.* Beryl utilise déjà son propre module `Beryl::I18n`, avec des fichiers YAML lus à la compilation (voir <<messages>>). Recommandation : reprendre ce module tel quel dans Bezel, en YAML, puis le mutualiser dans un shard si les deux projets en ont besoin. Variante possible : des fichiers TOML avec le shard `toml`, à vérifier avant (tables imbriquées).
 
 == Ce que Beryl fait déjà : la cible de parité
 
@@ -141,7 +141,7 @@ Un binaire Crystal lie dynamiquement le runtime (libgc, libpcre2, libevent selon
 Sur FreeBSD, libcrypto fait partie du système de base ; les autres bibliothèques viennent de paquets.
 Les shards `api-ovh`, `api-gandi` et `api-hetzner` sont en Crystal pur, avec la bibliothèque standard uniquement, ce qui convient.
 Le shard `secrets`, lui, appelle les programmes externes `age`, `age-keygen` et `openssl` : c'est une dépendance d'exécution à accepter ou à supprimer plus tard.
-Le shard `i18n` charge des fichiers YAML, et le YAML de la bibliothèque standard de Crystal s'appuie sur libyaml : voir <<messages>>.
+Les messages suivent le module de Beryl, qui lit du YAML ; le YAML de la bibliothèque standard de Crystal s'appuie sur libyaml, une bibliothèque C de plus à lier, déjà présente dans vos autres outils : voir <<messages>>.
 Le gain réel reste l'absence de Python et de son écosystème, un seul binaire, et une surface d'attaque bien plus réduite.
 
 === Le shard `acme`
@@ -262,7 +262,7 @@ Pour ajouter un fournisseur sans recompiler, il reste les scripts de hook DNS (l
 == Messages et langues
 
 Aucun texte destiné à l'utilisateur n'est écrit en dur dans le code.
-Tout passe par une couche de messages avec des clés symboliques, selon la même logique que le shard `aloli-crystal/i18n` : un fichier par langue, recherche par clé, paramètres `%{nom}`, langue détectée par `LC_ALL`, `LC_MESSAGES` ou `LANG`, repli sur l'anglais.
+Tout passe par une couche de messages avec des clés symboliques, selon la même logique que le module `Beryl::I18n` (fichier `src/beryl/i18n.cr` du dépôt `beryl-cli`) : un fichier YAML par langue, clés à points triées, paramètres `%{nom}`, pluriels par sous-clés `one` et `other` choisies avec `count:`, langue détectée par `LC_ALL`, `LC_MESSAGES` puis `LANG`, repli sur l'anglais. Le français est la langue de référence : toute clé y existe, et une langue n'est proposée qu'une fois son fichier complet, pour ne jamais afficher de messages mélangés.
 
 * *Le shard `acme` ne contient aucun texte traduit.* Ses erreurs portent un code et des paramètres ; la traduction se fait dans `bezel`, à l'affichage.
 * *Le français et l'anglais sont livrés avec le binaire*, embarqués à la compilation : un binaire unique fonctionne sans fichiers annexes.
@@ -270,9 +270,9 @@ Tout passe par une couche de messages avec des clés symboliques, selon la même
 * *Le journal garde une clé stable et ses paramètres*, et le message traduit n'est produit qu'à l'affichage : un outil qui analyse les journaux ne dépend pas de la langue.
 * *Un test vérifie* que toutes les clés existent dans chaque langue livrée et que les paramètres correspondent.
 
-Conséquence sur les dépendances : le shard `i18n` lit aujourd'hui du YAML, et le YAML de Crystal s'appuie sur libyaml, une bibliothèque C de plus à lier.
-Deux solutions : accepter libyaml (petite et courante), ou faire lire du TOML au shard `i18n` avec votre shard `toml`, que Bezel utilise déjà.
-Je recommande la seconde, mais c'est une petite modification d'un autre dépôt, donc à valider.
+Conséquence sur les dépendances : le module de Beryl lit du YAML, et le YAML de Crystal s'appuie sur libyaml, une bibliothèque C de plus à lier.
+Deux solutions : reprendre le module de Beryl en YAML en acceptant libyaml (petite et courante, déjà utilisée par vos outils), ou lui faire lire du TOML avec votre shard `toml`, que Bezel utilise déjà, au prix de deux formats de langue différents entre Beryl et Bezel.
+Je recommande la première : c'est la solution éprouvée, qui vient avec ses garde-fous (spec `locales_spec.cr`, qui vérifie l'ordre des clés et la cohérence des paramètres). Le shard `i18n` de l'organisation n'est pas retenu.
 
 == Découpage en lots pour agents
 
@@ -366,8 +366,8 @@ Les lots d'une même vague peuvent tourner en parallèle.
 
 === L6c : couche de messages
 
-* *Mission :* mettre en place `Bezel::Messages` au-dessus du shard `i18n` : clés symboliques, paramètres, détection de la langue, repli sur l'anglais, fichiers de langue français et anglais embarqués à la compilation, répertoire optionnel pour d'autres langues. Les erreurs de la bibliothèque `acme` arrivent sous forme de code et de paramètres, traduits par Bezel.
-* *Points d'attention :* le format des fichiers de langue (TOML recommandé, voir les questions ouvertes) ; le journal garde une clé stable et ses paramètres.
+* *Mission :* mettre en place `Bezel::Messages` en reprenant le module `Beryl::I18n` (YAML, fichiers lus à la compilation) : clés symboliques, paramètres, détection de la langue, repli sur l'anglais, fichiers de langue français et anglais embarqués à la compilation, répertoire optionnel pour d'autres langues. Les erreurs de la bibliothèque `acme` arrivent sous forme de code et de paramètres, traduits par Bezel.
+* *Points d'attention :* le format des fichiers de langue (YAML, comme Beryl, voir les questions ouvertes) ; reprendre aussi la spec de garde-fous de Beryl (clés triées, paramètres identiques, clés écrites en toutes lettres) ; le journal garde une clé stable et ses paramètres.
 * *Critères d'acceptation :* un test échoue si une clé manque dans une langue livrée ou si ses paramètres ne correspondent pas ; ajouter un fichier de langue de test suffit à obtenir cette langue, sans toucher au code.
 
 === L7 : solveurs HTTP-01
@@ -565,7 +565,7 @@ Le hook de déploiement doit pouvoir recharger Nginx ou HAProxy sans que le clie
 * *Migration de Beryl :* basculer un serveur de production d'`acme.sh` vers Bezel peut provoquer des réémissions inutiles et des limites de débit ; d'où l'import des comptes et le moteur de repli.
 * *Ajout d'un fournisseur :* il demande de recompiler Bezel, car Crystal ne charge pas d'extensions à l'exécution ; les hooks DNS restent la solution sans recompilation.
 * *API Hetzner :* le DNS de Hetzner a migré vers l'API Cloud, et l'ancienne console DNS est dépréciée ; les points d'accès et les actions sont à vérifier sur la documentation officielle avant le lot L9c.
-* *Format des langues :* le YAML ajoute libyaml au binaire tant que le shard `i18n` n'est pas adapté.
+* *Format des langues :* le YAML ajoute libyaml au binaire ; cette bibliothèque est déjà liée par vos autres outils, et le choix peut être revu plus tard sans changer les clés de messages.
 
 == Prochaines étapes
 

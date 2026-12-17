@@ -86,12 +86,13 @@ Pour ces lots :
 *Règles propres.*
 
 * *Aucun texte destiné à l'utilisateur écrit en dur.* Tout passe par des clés de messages (`Bezel::Messages`, lot L6c), avec le français et l'anglais. Tant que le lot L6c n'est pas fusionné, n'ajoutez pas de texte utilisateur.
+* Les messages suivent le module `Beryl::I18n` (dépôt `aloli-crystal/beryl-cli`, fichier `src/beryl/i18n.cr`) : un fichier YAML par langue dans `src/bezel/locales/`, lu à la compilation, clés à points triées, paramètres `%{nom}`, pluriels `one` et `other`. Le français est la langue de référence. Le shard `i18n` n'est pas utilisé.
 * Le journal garde une clé stable et ses paramètres ; le message traduit n'est produit qu'à l'affichage.
 * La configuration est en TOML (shard `toml`). Elle contient des références à des noms de variables, jamais de valeurs secrètes.
 * Les identifiants des fournisseurs DNS viennent du coffre `age` (shard `secrets`), sous les mêmes noms de variables que Beryl : `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`, `GANDI_PAT`.
 * Les fournisseurs DNS s'écrivent avec le DSL du lot L8c : un fichier par fournisseur, qui s'enregistre tout seul, sans modifier le cœur.
 * Les hooks s'exécutent sans interpréteur de commandes, avec leurs paramètres en variables d'environnement ou en liste d'arguments.
-* Les dépendances annoncées dans le plan sont `acme`, `toml`, `secrets`, `i18n`, `api-ovh`, `api-gandi` et `api-hetzner` : chacune ne s'ajoute que dans le lot qui en a besoin.
+* Les dépendances annoncées dans le plan sont `acme`, `toml`, `secrets`, `api-ovh`, `api-gandi` et `api-hetzner` : chacune ne s'ajoute que dans le lot qui en a besoin.
 
 *Arborescence visée.*
 
