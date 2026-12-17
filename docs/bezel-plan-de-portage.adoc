@@ -1,0 +1,574 @@
+= Bezel : un client ACME en Crystal
+Philippe
+:revdate: 15 décembre 2026
+:revremark: Brouillon, révision 3 (Hetzner DNS, DSL de fournisseurs, messages, identité du serveur)
+:lang: fr
+:toc: left
+:toclevels: 3
+:sectnums:
+:icons: font
+:source-highlighter: rouge
+
+[abstract]
+Bezel est un client ACME (Let's Encrypt et autres autorités) écrit en Crystal, destiné à être compilé et exploité sur FreeBSD sans Python ni écosystème tiers.
+Il remplace `acme.sh`, que la primitive `acme-cert` de Beryl pilote aujourd'hui.
+Ce document fixe les décisions prises, propose une architecture, découpe le travail en lots confiables à des agents, et liste les questions encore ouvertes.
+
+== Objectifs et non-objectifs
+
+=== Objectifs
+
+* Obtenir et renouveler automatiquement des certificats TLS auprès de toute autorité compatible RFC 8555.
+* Produire un binaire unique, simple à construire sur FreeBSD, avec le moins de dépendances possible.
+* Séparer une bibliothèque réutilisable (le shard `acme`) du client en ligne de commande (`bezel`).
+* Atteindre la parité fonctionnelle avec ce que Beryl fait déjà faire à `acme.sh`, puis le remplacer.
+* Rester simple, ouvert (licence MIT) et atteignable par petits lots indépendants.
+
+=== Non-objectifs
+
+* Réécrire Certbot ou reproduire son système de plugins.
+* Gérer la configuration des serveurs web (Nginx, Apache, HAProxy) : Bezel écrit des fichiers et appelle un hook de déploiement.
+* Faire fonctionner un démon permanent : le renouvellement est déclenché par `periodic(8)` ou cron.
+
+== Décisions arrêtées
+
+[cols="1,3",options="header"]
+|===
+| Sujet | Décision
+
+| Nom
+| *Bezel* pour le CLI (la monture qui sertit une pierre, d'où le lien avec « sertir »). Le shard de bibliothèque s'appelle simplement `acme`.
+
+| Dépôts
+| Deux dépôts dans l'organisation `aloli-crystal` : `aloli-crystal/acme` (bibliothèque) et `aloli-crystal/bezel` (CLI). Les deux partent de `shard-template`.
+
+| Licence
+| MIT pour les deux dépôts.
+
+| Autorités
+| Toute autorité ACME, avec une URL de répertoire configurable et la prise en charge d'External Account Binding (EAB).
+
+| Défi DNS-01
+| Scripts de hook, plus des fournisseurs intégrés qui réutilisent vos shards : `api-ovh`, `api-gandi` et `api-hetzner`. Ce dernier est étendu pour gérer aussi le DNS (lot L9c).
+
+| Fournisseurs DNS
+| Gérés comme dans Beryl, avec un DSL : ajouter un fournisseur, c'est écrire un fichier, sans toucher au code du programme (voir <<fournisseurs>>).
+
+| Messages
+| Une couche d'abstraction (clés symboliques, shard `i18n`) avec le français et l'anglais, et la possibilité d'ajouter d'autres langues sans toucher au code (voir <<messages>>).
+
+| Secrets
+| Coffre TOML chiffré avec `age`, comme Beryl, via le shard `secrets`. Le schéma d'identité du serveur reste à choisir (voir <<identite>>).
+
+| Configuration
+| TOML, avec le shard `aloli-crystal/toml` (Crystal pur, sans bibliothèque C supplémentaire).
+
+| Clés
+| ECDSA P-256 uniquement pour commencer, mais l'abstraction de clé doit permettre d'en ajouter d'autres (voir <<evolutions>>).
+
+| Plateformes
+| FreeBSD d'abord (cible officielle). Le code reste compatible Linux et macOS, vérifiés en intégration continue.
+
+| Consommateur principal
+| Beryl : sa primitive `acme-cert` passera de `acme.sh` à Bezel (lot L15).
+
+| Documentation
+| AsciiDoc, y compris la page de manuel.
+|===
+
+== Périmètre et jalons
+
+Le périmètre est validé, avec la consigne de prévoir plus (voir <<evolutions>>).
+Le socle comprend le compte, la commande, le défi HTTP-01 en mode webroot, l'émission et le renouvellement.
+Les jalons ajoutent ensuite :
+
+* le mode HTTP-01 standalone (le client écoute lui-même sur le port 80) ;
+* les certificats wildcard, qui imposent DNS-01 ;
+* la révocation ;
+* ARI (RFC 9773), qui permet à l'autorité d'indiquer quand renouveler.
+
+[cols="1,3",options="header"]
+|===
+| Jalon | Contenu
+
+| 0.1 | HTTP-01 webroot, émission et renouvellement, configuration TOML, couche de messages (français et anglais).
+| 0.2 | HTTP-01 standalone, hook de déploiement, intégration `periodic(8)`, identifiants lus dans le coffre age.
+| 0.3 | DNS-01 par hooks, certificats wildcard, mode alias DNS.
+| 0.4 | DSL de fournisseurs DNS et fournisseurs intégrés (OVH, Gandi, Hetzner).
+| 0.5 | Révocation et ARI.
+| 0.6 | Remplacement d'`acme.sh` dans Beryl (lot L15).
+| 1.0 | Stabilisation, durcissement, port FreeBSD publié.
+|===
+
+Raisonnement : chaque jalon est utilisable seul et se teste contre le serveur de test Pebble.
+Les fournisseurs DNS sont les plus coûteux à maintenir (API externes qui évoluent), donc ils viennent après le protocole lui-même.
+Le jalon 0.1 suffit déjà à remplacer Certbot en mode webroot sur vos serveurs.
+
+== Questions ouvertes
+
+* *Partage du DSL de fournisseurs avec Beryl.* Le DSL existe déjà dans Beryl. Faut-il l'extraire dans un petit shard commun aux deux, ou laisser Bezel avoir sa propre version compatible, quitte à extraire plus tard ? Recommandation : version compatible dans Bezel d'abord (lot L8c), conçue pour que l'extraction soit triviale.
+* *Port 80 sans root.* Voir <<securite>>.
+* *Intégration continue sur FreeBSD.* GitHub Actions n'offre pas FreeBSD nativement ; il faut une machine virtuelle (par exemple l'action `vmactions/freebsd-vm`) ou un autre service. À valider.
+* *Identité du coffre sur le serveur.* Le choix reste à faire ; les implications sont expliquées dans <<identite>>. Recommandation : une identité par serveur et un petit coffre par serveur.
+* *Binaire `age`.* Le shard `secrets` appelle les programmes `age`, `age-keygen` et `openssl` : ce sont des dépendances d'exécution (paquet `security/age`). Faut-il les accepter pour la v1, ou prévoir plus tard un déchiffrement age natif (voir <<evolutions>>) ?
+* *Nom du shard.* Vérifier que `acme` ne rentre pas en collision avec un shard existant sur shards.info.
+* *Hook de déploiement.* Quel utilisateur l'exécute, et comment recharger un service qui demande des privilèges ? Beryl utilise aujourd'hui `sudo service nginx reload`.
+* *Format des fichiers de langue.* Le shard `i18n` lit aujourd'hui du YAML, ce qui ajoute libyaml au binaire. Recommandation : lui faire lire du TOML (votre shard `toml`, déjà utilisé par Bezel), en gardant YAML pour ses autres usages (voir <<messages>>).
+
+== Ce que Beryl fait déjà : la cible de parité
+
+La primitive `acme-cert` de Beryl pilote `acme.sh` sur FreeBSD.
+Bezel doit couvrir tout ce qu'elle expose avant de la remplacer :
+
+* trois méthodes de validation : `standalone` (avec `stop_service` : le service qui tient le port 80 est arrêté puis restauré même en cas d'échec), `webroot`, et `dns` (la seule qui gère les wildcards) ;
+* le mode alias DNS (`challenge_aliases`) : un CNAME `_acme-challenge.<nom>` posé une fois vers une autre zone, où le TXT est écrit ;
+* une liste de domaines dont le premier est le nom principal et les suivants des SAN ;
+* un `reloadcmd` enregistré à l'installation et rejoué à chaque renouvellement, ainsi que des `pre_hook` et `post_hook` ;
+* un type de clé par défaut `ec-256`, un seuil `renew_days` à 30 jours, et le choix de l'autorité (`server`, Let's Encrypt par défaut) ;
+* l'idempotence : si le certificat existe et reste valide au-delà du seuil, rien n'est fait ;
+* les conventions du port FreeBSD : exécution par l'utilisateur `acme`, home `/var/db/acme`, certificats dans `/var/db/acme/certs`, journal dans `/var/log` ;
+* des codes de retour distincts (`acme.sh` renvoie 2 quand le certificat est inchangé), que Beryl sait interpréter.
+
+Beryl injecte déjà les identifiants DNS depuis son coffre sous forme de variables d'environnement.
+Bezel garde les mêmes noms pour que la migration reste simple : `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`, `GANDI_PAT`.
+
+== Architecture
+
+=== Dépendances réelles
+
+L'objectif « sans dépendance » doit être formulé honnêtement.
+Un binaire Crystal lie dynamiquement le runtime (libgc, libpcre2, libevent selon la version de Crystal) et libcrypto pour la cryptographie.
+Sur FreeBSD, libcrypto fait partie du système de base ; les autres bibliothèques viennent de paquets.
+Les shards `api-ovh`, `api-gandi` et `api-hetzner` sont en Crystal pur, avec la bibliothèque standard uniquement, ce qui convient.
+Le shard `secrets`, lui, appelle les programmes externes `age`, `age-keygen` et `openssl` : c'est une dépendance d'exécution à accepter ou à supprimer plus tard.
+Le shard `i18n` charge des fichiers YAML, et le YAML de la bibliothèque standard de Crystal s'appuie sur libyaml : voir <<messages>>.
+Le gain réel reste l'absence de Python et de son écosystème, un seul binaire, et une surface d'attaque bien plus réduite.
+
+=== Le shard `acme`
+
+[source]
+----
+Acme::Crypto     # liaisons libcrypto : clés EC P-256, signature, CSR (X509_REQ)
+Acme::JOSE       # base64url, JWK, empreinte RFC 7638, JWS ES256
+Acme::Client     # répertoire, nonces, compte, commande, autorisation, défi, finalisation
+Acme::Challenge  # calcul de la key authorization et des valeurs de défi
+Acme::Error      # erreurs typées (problem+json, badNonce, rateLimited)
+----
+
+Le transport HTTP est injectable, comme dans `api-gandi` (une classe abstraite `HttpTransport` et une implémentation par défaut), ce qui permet de tester sans réseau.
+
+=== Le client `bezel`
+
+[source]
+----
+Bezel::Config    # lecture TOML, validation
+Bezel::Vault     # lecture des identifiants dans le coffre age (shard secrets)
+Bezel::Store     # arborescence, permissions, écritures atomiques, verrou
+Bezel::Solver    # interface des solveurs de défi
+Bezel::Solvers   # Webroot, Standalone, DnsHook, DnsProvider
+Bezel::Provider  # DSL de fournisseurs DNS, registre, un fichier par fournisseur
+Bezel::Messages  # couche de messages : clés symboliques, langues
+Bezel::Renewal   # seuil, décalage aléatoire, hook de déploiement
+Bezel::CLI       # register, issue, renew, revoke, list
+----
+
+=== Contrats entre lots
+
+Pour que des agents travaillent en parallèle sans se marcher dessus, les interfaces sont figées dès le lot 0 dans un fichier de contrats.
+Voici le point de départ proposé :
+
+[source,crystal]
+----
+module Bezel
+  # Un solveur sait publier puis retirer la preuve d'un défi.
+  abstract class Solver
+    abstract def present(domain : String, token : String, key_authorization : String) : Nil
+    abstract def cleanup(domain : String, token : String, key_authorization : String) : Nil
+  end
+
+  module Provider
+    # Capacité DNS, comme dans Beryl : l'unité de travail est le rrset.
+    module Dns
+      abstract def records(zone : String, name : String? = nil, type : String? = nil) : Array(DnsEntry)
+      abstract def replace_rrset!(zone : String, name : String, type : String,
+                                  values : Array(String), ttl : Int32? = nil) : Nil
+
+      def refresh_zone!(zone : String) : Nil
+      end
+
+      # Verbes propres à ACME, avec une version par défaut (lecture puis
+      # remplacement). Un fournisseur dont l'API sait ajouter ou retirer une
+      # valeur de façon atomique les redéfinit.
+      def add_value!(zone : String, name : String, type : String, value : String) : Nil
+        # lit le rrset, ajoute la valeur, appelle replace_rrset!
+      end
+
+      def remove_value!(zone : String, name : String, type : String, value : String) : Nil
+        # lit le rrset, retire la valeur, appelle replace_rrset!
+      end
+    end
+  end
+end
+----
+
+Pour DNS-01, la valeur du TXT est le condensé SHA-256 de la key authorization, encodé en base64url.
+
+Un piège à traiter dès la conception : pour `example.net` et `+*.example.net+` à la fois, l'autorité demande *deux* valeurs TXT sur le *même* nom `_acme-challenge.example.net`.
+Le fournisseur doit donc *ajouter* une valeur sans écraser l'autre (le mode « ajouter sans retirer les autres » de la primitive `dns-record` de Beryl), puis ne retirer que la sienne.
+Chaque fournisseur doit être testé sur ce cas.
+La version par défaut de `add_value!` (lire puis remplacer) n'est pas atomique : deux émissions simultanées dans la même zone pourraient se marcher dessus.
+C'est pourquoi les fournisseurs dont l'API offre l'ajout atomique (Hetzner, et OVH par la création d'enregistrement) le redéfinissent.
+
+Les fournisseurs, eux, sont décrits par un DSL calqué sur celui de Beryl (voir <<fournisseurs>>).
+
+[[fournisseurs]]
+== Fournisseurs DNS : un DSL comme Beryl
+
+Dans Beryl, un adaptateur d'hébergeur est une classe qui hérite d'une base et se décrit avec quelques macros : nom, erreur de l'API, client, identifiants attendus, page d'aide.
+Les verbes obligatoires sont des méthodes abstraites : un adaptateur incomplet ne compile pas.
+Bezel reprend exactement cette idée, avec les mêmes noms de macros, pour qu'un adaptateur de Beryl et un fournisseur de Bezel se ressemblent.
+
+[source,crystal]
+----
+class Bezel::Provider::Gandi < Bezel::Provider::Base
+  include Dns
+
+  provider :gandi, "Gandi LiveDNS"
+  api_error GandiApi::ApiError
+  client(GandiApi::Client) { GandiApi::Client.new(token: credential(:token)) }
+  credential :token, env: "GANDI_PAT", secret: true,
+    help: "Personal Access Token Gandi pouvant gérer la configuration technique des domaines"
+  help_url "https://admin.gandi.net/"
+
+  def records(zone, name = nil, type = nil) : Array(DnsEntry)
+    # lit les rrsets via le shard api-gandi
+  end
+
+  def replace_rrset!(zone, name, type, values, ttl = nil) : Nil
+    # écrit le rrset via le shard api-gandi
+  end
+end
+----
+
+Ajouter un fournisseur revient donc à écrire un fichier de ce genre.
+Il s'enregistre tout seul dans le registre (comme les adaptateurs de Beryl) ; aucune liste à tenir à jour, aucun `case` à modifier dans le cœur de Bezel.
+La configuration le désigne par son nom (`provider = "gandi"`), et la commande `bezel providers` liste les fournisseurs connus avec les identifiants qu'ils attendent.
+
+Limite à connaître : Crystal produit un binaire compilé, sans extension chargée à l'exécution.
+« Sans toucher au programme » signifie donc sans modifier le code de Bezel : on ajoute un fichier (dans le dépôt, ou dans un shard à part, relié par une ligne `require`), puis on recompile.
+Pour ajouter un fournisseur sans recompiler, il reste les scripts de hook DNS (lot L8), qui fonctionnent avec n'importe quelle API.
+
+[[messages]]
+== Messages et langues
+
+Aucun texte destiné à l'utilisateur n'est écrit en dur dans le code.
+Tout passe par une couche de messages avec des clés symboliques, selon la même logique que le shard `aloli-crystal/i18n` : un fichier par langue, recherche par clé, paramètres `%{nom}`, langue détectée par `LC_ALL`, `LC_MESSAGES` ou `LANG`, repli sur l'anglais.
+
+* *Le shard `acme` ne contient aucun texte traduit.* Ses erreurs portent un code et des paramètres ; la traduction se fait dans `bezel`, à l'affichage.
+* *Le français et l'anglais sont livrés avec le binaire*, embarqués à la compilation : un binaire unique fonctionne sans fichiers annexes.
+* *Ajouter une langue ne demande aucune modification du code* : on dépose un fichier de langue. Un répertoire optionnel (par exemple `/usr/local/share/bezel/locales`) est lu au démarrage, ce qui permet d'ajouter une langue sans recompiler. Le chemin exact est à confirmer.
+* *Le journal garde une clé stable et ses paramètres*, et le message traduit n'est produit qu'à l'affichage : un outil qui analyse les journaux ne dépend pas de la langue.
+* *Un test vérifie* que toutes les clés existent dans chaque langue livrée et que les paramètres correspondent.
+
+Conséquence sur les dépendances : le shard `i18n` lit aujourd'hui du YAML, et le YAML de Crystal s'appuie sur libyaml, une bibliothèque C de plus à lier.
+Deux solutions : accepter libyaml (petite et courante), ou faire lire du TOML au shard `i18n` avec votre shard `toml`, que Bezel utilise déjà.
+Je recommande la seconde, mais c'est une petite modification d'un autre dépôt, donc à valider.
+
+== Découpage en lots pour agents
+
+=== Règles communes
+
+Chaque lot est confié à un agent, sur une branche dédiée, avec une demande de fusion (pull request) par lot.
+Règles :
+
+* Rester dans le périmètre du lot : ne pas modifier le code d'un autre lot, ouvrir une issue à la place.
+* Écrire des tests (`crystal spec`) pour tout comportement ajouté ; un lot sans tests n'est pas terminé.
+* Ne pas ajouter de dépendance sans validation explicite de l'opérateur.
+* Ne jamais écrire de clé, de jeton d'API ou de secret dans les journaux, les messages d'erreur ou les jeux de test.
+* Rédiger la documentation en AsciiDoc.
+* Ne jamais écrire de texte destiné à l'utilisateur en dur : tout passe par des clés de messages (lot L6c).
+* Les lots sensibles (L1, L2, L6b, L8, L11) sont relus par un second agent qui n'a pas participé à l'écriture, puis par l'opérateur.
+
+=== Vue d'ensemble
+
+[cols="1,3,1,2,1",options="header"]
+|===
+| Lot | Titre | Dépôt | Dépend de | Vague
+
+| L0 | Squelettes, CI et contrats | les deux | n/a | 0
+| L1 | Liaisons libcrypto | acme | L0 | 1
+| L6 | Configuration et stockage | bezel | L0 | 1
+| L6c | Couche de messages (français, anglais, autres langues) | bezel | L0 | 1
+| L9c | Gestion du DNS dans le shard `api-hetzner` | api-hetzner | n/a | 1
+| L2 | JOSE : JWK, JWS, key authorization | acme | L1 | 2
+| L6b | Identifiants : coffre age | bezel | L6 | 2
+| L3 | Transport ACME | acme | L2 | 3
+| L4 | Ressources ACME | acme | L3 | 4
+| L5 | Banc de test Pebble | acme | L4 | 4
+| L7 | Solveurs HTTP-01 | bezel | L4, L6 | 5
+| L8 | Solveur DNS-01 par hooks et wildcard | bezel | L4, L6 | 5
+| L8b | Mode alias DNS (CNAME) | bezel | L8 | 6
+| L8c | DSL de fournisseurs DNS et registre | bezel | L6b | 3
+| L9 | Fournisseurs DNS : OVH, Gandi, Hetzner (un fichier chacun) | bezel | L8, L8c, L9c | 6
+| L10 | CLI et renouvellement | bezel | L7, L8 | 6
+| L11 | Sécurité et durcissement | les deux | L10 | 7
+| L12 | Port FreeBSD et scripts système | bezel | L10 | 7
+| L13 | Documentation et page de manuel | les deux | L10 | 7
+| L14 | Révocation, ARI | les deux | L10 | 8
+| L15 | Migration de la primitive `acme-cert` de Beryl | beryl | L10, L12 | 8
+|===
+
+Les lots d'une même vague peuvent tourner en parallèle.
+
+=== L0 : squelettes, CI et contrats
+
+* *Mission :* créer les deux dépôts à partir de `shard-template`, avec les conventions de l'organisation : `README.adoc` et `README.fr.adoc`, `CHANGELOG.adoc`, `SECURITY.adoc`, `ARCHITECTURE.adoc`, `LICENSE` MIT, un `shard.yml` (Crystal 1.19.1 ou plus, auteur ALOLI sas, Ameba en dépendance de développement), et la branche `production` que les consommateurs utilisent.
+* *Livrables :* la CI exécute `crystal spec`, `crystal tool format --check` et `crystal build --release` sous FreeBSD, Linux et macOS ; un fichier `docs/contrats.adoc` fige les interfaces ci-dessus.
+* *Critères d'acceptation :* un test factice passe sur les trois systèmes.
+
+=== L1 : liaisons libcrypto
+
+* *Mission :* écrire les liaisons minimales (`lib LibCrypto`) pour générer et charger une clé EC P-256, la sérialiser en PEM, signer avec SHA-256, et construire une CSR avec noms alternatifs (SAN).
+* *Points d'attention :* utiliser les API `EVP_*` (les API `EC_KEY` sont dépréciées avec OpenSSL 3) ; la signature DER d'OpenSSL doit être convertie en r‖s de 64 octets pour JWS ; libcrypto de FreeBSD, d'OpenSSL ou de LibreSSL peuvent différer ; masquer le type de clé derrière une abstraction (voir <<evolutions>>).
+* *Critères d'acceptation :* tests de génération, de signature et de vérification, et CSR relue par `openssl req -verify`.
+
+=== L2 : JOSE
+
+* *Mission :* base64url, JWK EC, empreinte RFC 7638, JWS compacte et aplatie en ES256 (en-têtes `jwk` puis `kid`), calcul de la key authorization.
+* *Critères d'acceptation :* vecteurs de test des RFC 7515 et 7638 ; les exemples ES256 de la RFC 7515 vérifient.
+
+=== L3 : transport ACME
+
+* *Mission :* client HTTP au-dessus de `HTTP::Client` avec un transport injectable, récupération du répertoire, réserve de nonces, nouvelle tentative sur `badNonce`, erreurs `problem+json`, prise en compte de `Retry-After` et des limites de débit.
+* *Critères d'acceptation :* tests contre un faux serveur local, y compris les cas d'erreur.
+
+=== L4 : ressources ACME
+
+* *Mission :* compte (avec EAB), commande, autorisations, défis, finalisation avec la CSR, interrogation jusqu'à l'état `valid`, téléchargement de la chaîne.
+* *Critères d'acceptation :* un scénario complet de bout en bout contre Pebble (voir L5).
+
+=== L5 : banc de test Pebble
+
+* *Mission :* scripts pour lancer Pebble et son serveur de défis de test en local et en CI, avec un test d'intégration de bout en bout.
+* *Critères d'acceptation :* émission d'un certificat valide contre Pebble en CI.
+
+=== L6 : configuration et stockage
+
+* *Mission :* schéma TOML (comptes, certificats, solveurs, hooks), arborescence de stockage, permissions (répertoires 0700, clés 0600), écritures atomiques par fichier temporaire puis `rename`, fichier de verrou contre les exécutions simultanées. Reprendre les conventions du port FreeBSD (utilisateur `acme`, `/var/db/acme`).
+* *Critères d'acceptation :* tests de permissions et de concurrence ; une configuration invalide produit une erreur claire sans afficher de secret.
+
+=== L6b : identifiants et coffre age
+
+* *Mission :* lire les identifiants des fournisseurs DNS dans un coffre TOML chiffré avec `age`, en s'appuyant sur le shard `secrets` (coffre `<nom>.toml.age`, identité en fichier 0600 sur FreeBSD). La configuration ne contient que des références (noms de variables), jamais de valeurs.
+* *Schéma :* identité et coffre par serveur, voir <<identite>> (à confirmer).
+* *Points d'attention :* les noms de variables sont ceux de Beryl ; la clé privée age n'est jamais passée en argument de commande ; la sortie des programmes `age` n'est pas journalisée.
+* *Critères d'acceptation :* tests de lecture avec un coffre de test ; absence de valeur secrète dans les messages d'erreur ; comportement clair quand l'identité ou le coffre est absent.
+
+=== L6c : couche de messages
+
+* *Mission :* mettre en place `Bezel::Messages` au-dessus du shard `i18n` : clés symboliques, paramètres, détection de la langue, repli sur l'anglais, fichiers de langue français et anglais embarqués à la compilation, répertoire optionnel pour d'autres langues. Les erreurs de la bibliothèque `acme` arrivent sous forme de code et de paramètres, traduits par Bezel.
+* *Points d'attention :* le format des fichiers de langue (TOML recommandé, voir les questions ouvertes) ; le journal garde une clé stable et ses paramètres.
+* *Critères d'acceptation :* un test échoue si une clé manque dans une langue livrée ou si ses paramètres ne correspondent pas ; ajouter un fichier de langue de test suffit à obtenir cette langue, sans toucher au code.
+
+=== L7 : solveurs HTTP-01
+
+* *Mission :* mode webroot (écriture dans `.well-known/acme-challenge/`) et mode standalone (`HTTP::Server` sur un port configurable, avec option pour arrêter puis restaurer un service qui tient le port).
+* *Critères d'acceptation :* validation réussie contre Pebble dans les deux modes ; nettoyage garanti, même en cas d'erreur.
+
+=== L8 : DNS-01 par hooks et wildcard
+
+* *Mission :* appel d'un script externe pour poser puis retirer le TXT, avec attente de propagation configurable, et gestion des certificats wildcard (deux valeurs sur le même nom).
+* *Points d'attention :* le script reçoit ses paramètres par variables d'environnement ou liste d'arguments ; jamais d'interpolation dans une commande `sh -c`, pour éviter l'injection.
+* *Critères d'acceptation :* émission d'un wildcard et de son apex contre Pebble avec un script de test.
+
+=== L8b : mode alias DNS
+
+* *Mission :* prendre en charge `challenge_aliases` : un CNAME `_acme-challenge.<nom>` posé une fois pointe vers `_acme-challenge.<alias>`, et le TXT est écrit dans la zone de l'alias.
+* *Critères d'acceptation :* émission contre Pebble en suivant un CNAME ; le TXT est écrit dans la zone de l'alias et retiré ensuite.
+
+=== L8c : DSL de fournisseurs DNS et registre
+
+* *Mission :* écrire la base `Bezel::Provider::Base`, les macros (`provider`, `api_error`, `client`, `credential`, `help_url`), la capacité `Dns` (verbes `records` et `replace_rrset!` obligatoires, `refresh_zone!` facultatif, `add_value!` et `remove_value!` avec version par défaut), le registre à enregistrement automatique, la commande `bezel providers`, et un fournisseur factice en mémoire pour les tests.
+* *Points d'attention :* mêmes noms de macros que Beryl ; un fournisseur incomplet doit être refusé à la compilation ; `credential` lit les valeurs dans le coffre (lot L6b), jamais dans la configuration.
+* *Critères d'acceptation :* un fournisseur ajouté par un seul fichier est trouvé par le registre et utilisé par le solveur DNS sans modifier le cœur ; un test de compilation vérifie qu'un fournisseur incomplet est rejeté ; un court tutoriel « ajouter un fournisseur » est rédigé en AsciiDoc.
+
+=== L9 : fournisseurs DNS
+
+* *Mission :* trois sous-lots indépendants, un fichier par fournisseur écrit avec le DSL.
+** *L9a, OVH :* via `api-ovh` (`records`, `create_record`, `update_record`, `delete_record`, `refresh`). Penser à rafraîchir la zone pour publier. Redéfinir `add_value!` par la création d'un enregistrement. Documenter les règles d'accès minimales de la clé consommateur.
+** *L9b, Gandi :* via `api-gandi` (LiveDNS : `ensure_record`, `delete_record`), authentification par jeton d'accès personnel. Vérifier que l'ajout d'une seconde valeur sur un même nom n'écrase pas la première.
+** *L9d, Hetzner :* via la gestion du DNS ajoutée à `api-hetzner` (lot L9c). Redéfinir `add_value!` et `remove_value!` avec les actions atomiques de l'API.
+* *Critères d'acceptation :* tests avec transport simulé, y compris le cas des deux valeurs TXT sur le même nom ; documentation des droits minimaux sur chaque API ; aucun identifiant dans les journaux.
+
+=== L9c : gestion du DNS dans `api-hetzner`
+
+* *Dépôt :* `api-hetzner`.
+* *Mission :* ajouter au shard la gestion des zones et des rrsets DNS. Le shard parle aujourd'hui à l'API Hetzner Robot (authentification HTTP Basic) ; le DNS de Hetzner est dans l'API Hetzner Cloud (`api.hetzner.cloud/v1`, jeton Bearer créé dans la Hetzner Console). Ce sont deux clients distincts dans le même shard : le client existant ne change pas, un client `HetznerApi::Cloud` est ajouté avec points d'accès `zones` (liste, lecture par nom) et `rrsets` (liste, lecture, création, et actions pour ajouter, remplacer et retirer des enregistrements d'un rrset identifié par son nom et son type).
+* *Points d'attention :* le shard indique aujourd'hui qu'il ne couvre ni Hetzner Cloud ni la console DNS : mettre à jour la documentation, le README et le CHANGELOG ; ne viser que la nouvelle API (l'ancienne console DNS est dépréciée) ; vérifier chaque point d'accès et chaque action sur la documentation officielle (docs.hetzner.cloud) avant de coder ; garder le transport injectable et les erreurs typées du shard ; gérer la pagination.
+* *Critères d'acceptation :* tests avec transport simulé : lire une zone par nom ; ajouter une valeur TXT à un rrset existant sans perdre les autres ; créer le rrset s'il n'existe pas ; retirer une seule valeur ; aucun jeton dans les messages d'erreur.
+
+=== L10 : CLI et renouvellement
+
+* *Mission :* sous-commandes `register`, `issue`, `renew`, `list` (et `revoke` plus tard) avec `OptionParser`, seuil de renouvellement, décalage aléatoire, hook de déploiement, `pre_hook` et `post_hook`, codes de sortie distincts (émis, inchangé, erreur) exploitables par `periodic(8)` et par Beryl.
+* *Critères d'acceptation :* un renouvellement est idempotent ; aucune action si le certificat est encore valide ; le hook n'est appelé qu'après écriture complète.
+
+=== L11 : sécurité et durcissement
+
+* *Mission :* modèle de menaces, revue des permissions, exécution sans privilèges, étude de Capsicum (optionnelle), revue des journaux.
+* *Critères d'acceptation :* document de modèle de menaces ; relecture indépendante.
+
+=== L12 : port FreeBSD et scripts système
+
+* *Mission :* port dans `aloli/aloli-freebsd-ports`, script `periodic(8)`, exemple de configuration, dépendance au paquet `security/age`.
+* *Critères d'acceptation :* le port se construit proprement et `bezel renew` s'exécute sous `periodic`.
+
+=== L13 : documentation
+
+* *Mission :* guide utilisateur en AsciiDoc (en français et en anglais, comme vos autres dépôts) et page de manuel `bezel(1)` générée avec votre portage Asciidoctor en Crystal si possible.
+* *Critères d'acceptation :* exemples de configuration testés ; page de manuel générée dans la CI.
+
+=== L14 : révocation et ARI
+
+* *Mission :* commande `revoke` et prise en charge de l'extension ARI pour planifier les renouvellements.
+* *Critères d'acceptation :* tests contre Pebble.
+
+=== L15 : migration de la primitive `acme-cert` de Beryl
+
+* *Mission :* dans `beryl-cli`, ajouter à la primitive `acme-cert` un moteur `bezel` à côté d'`acme.sh` (même paramètres : `domains`, `method`, `dns_provider`, `reloadcmd`, `challenge_aliases`, `keylength`, `server`, `renew_days`), puis adapter la recette `acme` (cron) et les identifiants du coffre.
+* *Points d'attention :* garder `acme.sh` comme moteur de repli jusqu'à validation ; fournir une procédure pour importer les comptes et certificats existants sans réémission inutile ; ne pas toucher à un serveur en production sans exécution à blanc.
+* *Critères d'acceptation :* un `beryl apply` sur un serveur de test émet puis renouvelle un certificat avec Bezel ; la bascule est réversible.
+
+[[evolutions]]
+== Prévoir plus
+
+Le périmètre validé est volontairement modeste, mais l'architecture ne doit fermer aucune porte.
+Règles de conception à respecter dès les premiers lots :
+
+* *Types de clés.* ECDSA P-256 seul au départ, mais derrière une abstraction `Key` (génération, chargement, signature, algorithme JWS). Ajouter P-384 ou RSA plus tard ne doit toucher que ce module.
+* *Solveurs.* Les solveurs sont enregistrés par nom dans un registre, comme les adaptateurs de Beryl. TLS-ALPN-01 (RFC 8737) pourra s'ajouter sans modifier le cœur.
+* *Fournisseurs DNS.* Même principe : un fournisseur est une classe qui s'enregistre ; un fournisseur tiers pourrait vivre dans son propre shard.
+* *Autorités.* Chaque autorité a son compte, son URL de répertoire et éventuellement son EAB ; plusieurs comptes doivent pouvoir coexister.
+* *Protocole.* Les extensions récentes d'ACME (ARI, profils de certificats) sont isolées dans des modules séparés.
+* *Format de stockage.* Il porte un numéro de version pour permettre des migrations.
+* *Langues.* Ajouter une langue revient à ajouter un fichier, sans toucher au code (voir <<messages>>).
+
+Pistes après la v1, sans engagement :
+
+* TLS-ALPN-01 ;
+* rotation de la clé de compte ;
+* import des comptes et certificats d'`acme.sh` ;
+* déchiffrement age natif dans Bezel, pour supprimer la dépendance aux programmes `age` (à étudier : libcrypto fournit les primitives nécessaires, mais il faut vérifier leur disponibilité sur chaque système) ;
+* notifications et métriques (expirations proches, échecs) ;
+* langues supplémentaires au-delà du français et de l'anglais (un fichier de langue chacune) ;
+* un mode démon, si le besoin se confirme.
+
+[[identite]]
+== Comprendre l'identité du serveur
+
+*Le problème.*
+Un renouvellement se fait de nuit, sans personne devant la machine.
+Bezel doit alors poser un enregistrement DNS, donc il lui faut le jeton de l'API de votre fournisseur DNS, et ce jeton doit être rangé à un endroit que le serveur peut lire seul.
+
+*Comment fonctionne un coffre age.*
+Le coffre est un fichier chiffré pour un ou plusieurs destinataires, chacun identifié par une clé publique.
+Pour l'ouvrir, il faut la clé privée correspondante, que `age` appelle l'identité.
+Sur votre Mac, l'identité est dans le Trousseau, protégé par votre session.
+Un serveur n'a ni Trousseau ni personne pour saisir un mot de passe : il lui faut donc sa propre identité, dans un fichier lisible par le seul compte qui exécute Bezel (mode 0600).
+
+*Deux schémas possibles.*
+Le premier copie votre propre identité sur les serveurs.
+C'est simple, mais dangereux : la compromission d'un seul serveur révèle une identité qui ouvre tous vos coffres, et pour la révoquer il faut changer votre propre clé et tout rechiffrer.
+Le second donne à chaque serveur sa propre identité, générée sur place et qui n'en sort jamais.
+Seule sa clé publique est ajoutée à la liste des destinataires du coffre, à côté de la vôtre.
+Si ce serveur est compromis, vous retirez sa clé publique, vous rechiffrez le coffre, et vous remplacez le jeton qu'il pouvait lire ; les autres serveurs ne sont pas touchés.
+
+*Ce que le serveur peut lire.*
+Un destinataire peut déchiffrer le fichier en entier, pas seulement la partie qui le concerne.
+Si le serveur est destinataire du coffre de toute la société, qui contient les secrets de tous vos hôtes, sa compromission les révèle tous.
+Le schéma recommandé est donc un petit coffre par serveur, qui ne contient que ce dont Bezel a besoin (le jeton DNS), chiffré pour vous et pour ce serveur.
+
+*Ce que cela protège, et ce que cela ne protège pas.*
+Le coffre protège les secrets au repos : dans une sauvegarde, dans une copie de dépôt, ou en transit pendant que Beryl le dépose.
+Il ne protège pas contre quelqu'un qui prendrait le contrôle du compte exécutant Bezel, ou de root : il lirait l'identité, ouvrirait le coffre et utiliserait le jeton.
+Aujourd'hui, `acme.sh` conserve ces identifiants en clair dans son fichier de configuration.
+Le coffre est donc une vraie amélioration pour les copies, les sauvegardes et la révocation, mais pas contre une compromission en cours de la machine.
+Pour le vol d'un disque, le chiffrement du disque (comme avec votre `clevis-zfs`) couvre ce cas.
+
+*Réduire les dégâts d'un jeton volé.*
+Deux leviers existent.
+Le premier est de limiter les droits du jeton : une clé consommateur OVH n'ouvre que les points d'accès listés, et le jeton Gandi porte une permission précise ; pour Hetzner, la portée d'un jeton est à vérifier.
+Le second est le mode alias DNS : un CNAME `_acme-challenge` renvoie vers une zone dédiée aux validations, et le jeton du serveur ne gère que cette zone.
+Un voleur ne peut plus modifier votre zone principale (rediriger le trafic ou le courrier), mais il pourrait encore obtenir des certificats pour les noms concernés.
+Les deux situations sont mauvaises, la seconde l'est moins.
+
+*Procédure proposée.*
+Elle reste à confirmer avec le fonctionnement actuel de Beryl.
+
+. Beryl génère l'identité sur le serveur (`age-keygen`) et récupère uniquement la clé publique.
+. Beryl crée le petit coffre du serveur, chiffré pour la clé publique de l'opérateur et celle du serveur, et le dépose.
+. Bezel lit le coffre avec l'identité du serveur au moment d'un renouvellement.
+. Pour révoquer un serveur : retirer sa clé publique, rechiffrer, remplacer le jeton.
+
+*Ce qu'il faut décider.*
+Le schéma à identité par serveur et petit coffre par serveur est recommandé.
+Reste à choisir si le mode alias DNS devient la méthode par défaut quand le jeton du fournisseur ne peut pas être restreint à une zone.
+
+[[securite]]
+== Sécurité : compromis et raisonnement
+
+*Port 80 sans root.*
+Faire tourner tout le client en root pour écouter sur le port 80 augmente fortement l'impact d'un bogue dans le code qui traite des réponses réseau.
+Trois voies existent : le mode webroot (aucun privilège réseau nécessaire, mais il faut un serveur web), le mode standalone sur un port élevé avec une redirection `pf` ou `ipfw` du port 80, ou `mac_portacl(4)` qui autorise un utilisateur précis à lier le port 80 sans ouvrir la plage entière (contrairement à la modification de `net.inet.ip.portrange.reservedhigh`).
+Je recommande webroot par défaut, et `mac_portacl` pour le mode standalone.
+
+*Clés privées.*
+Répertoires en 0700, fichiers en 0600, écriture par fichier temporaire puis `rename` pour qu'une panne ne laisse jamais une clé tronquée.
+La clé de compte reste distincte des clés de certificat : sa compromission permettrait de révoquer ou d'émettre au nom du compte.
+
+*Hooks.*
+Un hook est du code exécuté avec les privilèges du client.
+Les paramètres lui sont passés sans passer par un interpréteur de commandes, car un nom de domaine mal formé pourrait sinon être interprété comme une commande.
+
+*Coffre age et identité du serveur* (explication détaillée dans <<identite>>).
+Un renouvellement automatique ne peut pas demander de mot de passe : le serveur doit donc pouvoir déchiffrer le coffre seul.
+Le shard `secrets` le permet sur FreeBSD avec une identité age stockée dans un fichier en 0600.
+Il faut être clair sur ce que cela protège.
+Le coffre chiffré protège les secrets au repos : dans une sauvegarde, dans un dépôt, ou en transit pendant que Beryl le dépose.
+Il ne protège pas contre quelqu'un qui obtiendrait l'accès au compte qui exécute Bezel, puisque ce compte lit l'identité pour travailler.
+Deux mesures limitent donc les dégâts.
+La première est que chaque serveur ait sa propre identité, distincte de la clé maîtresse de l'opérateur, et que le coffre soit chiffré pour les deux (l'opérateur et ce serveur) : on peut alors révoquer un serveur sans toucher aux autres.
+La seconde est que le jeton DNS soit le plus restreint possible.
+Un jeton qui peut modifier toute une zone permet bien plus que valider un certificat ; pour OVH, `api-ovh` peut générer une clé consommateur aux règles d'accès exactes, à limiter aux enregistrements de la zone concernée et au rafraîchissement.
+
+*Programmes externes.*
+Comme `secrets` appelle `age` et `age-keygen`, il faut s'assurer que leurs chemins ne dépendent pas du `PATH` d'un utilisateur non fiable, que la clé privée n'est jamais passée en argument (elle serait visible dans `ps`), et que leurs sorties ne sont jamais journalisées.
+
+*Recharge des services.*
+Le hook de déploiement doit pouvoir recharger Nginx ou HAProxy sans que le client entier tourne en root.
+À trancher : une règle `doas` ou `sudo` limitée à une commande précise est préférable à un client exécuté en root, et c'est déjà le schéma de Beryl.
+
+== Stratégie de test
+
+* *Vecteurs de référence :* RFC 7515 et RFC 7638 pour la couche JOSE.
+* *Faux serveur local et transport injectable :* pour le transport, les erreurs du protocole et les fournisseurs DNS.
+* *Pebble :* serveur ACME de test officiel de Let's Encrypt, pour les scénarios de bout en bout sans quota.
+* *Staging de Let's Encrypt :* validation finale avant tout usage en production.
+* *Matrice de CI :* FreeBSD, Linux, macOS.
+
+== Risques
+
+* *Liaisons libcrypto :* les différences entre OpenSSL 3, OpenSSL 1.1 et LibreSSL peuvent casser les liaisons ; limiter la surface utilisée et tester sur chaque système.
+* *Maturité de Crystal sous FreeBSD :* à surveiller, en particulier pour la construction statique.
+* *Évolution d'ACME :* des extensions (profils, ARI) évoluent ; isoler le code spécifique dans des modules faciles à remplacer.
+* *Maintenance des fournisseurs DNS :* leurs API changent ; d'où leur place tardive dans les jalons.
+* *Coffre age :* la documentation du shard `secrets` est en retard sur son code (le README annonce macOS seul alors que le code gère le fichier d'identité sur FreeBSD) ; il faudra la corriger et figer le contrat avant d'en dépendre.
+* *Migration de Beryl :* basculer un serveur de production d'`acme.sh` vers Bezel peut provoquer des réémissions inutiles et des limites de débit ; d'où l'import des comptes et le moteur de repli.
+* *Ajout d'un fournisseur :* il demande de recompiler Bezel, car Crystal ne charge pas d'extensions à l'exécution ; les hooks DNS restent la solution sans recompilation.
+* *API Hetzner :* le DNS de Hetzner a migré vers l'API Cloud, et l'ancienne console DNS est dépréciée ; les points d'accès et les actions sont à vérifier sur la documentation officielle avant le lot L9c.
+* *Format des langues :* le YAML ajoute libyaml au binaire tant que le shard `i18n` n'est pas adapté.
+
+== Prochaines étapes
+
+. Trancher les questions ouvertes, en priorité l'identité du serveur pour le coffre et le partage du DSL avec Beryl.
+. Créer les dépôts `aloli-crystal/acme` et `aloli-crystal/bezel` à partir de `shard-template`.
+. Lancer L0, puis les lots de la vague 1 en parallèle.
