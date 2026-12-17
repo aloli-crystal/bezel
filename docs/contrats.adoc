@@ -123,6 +123,24 @@ end
 * `credential` lit sa valeur dans le coffre (lot L6b), jamais dans la configuration.
 * Les noms de variables sont ceux de Beryl : `OVH_APPLICATION_KEY`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`, `GANDI_PAT`.
 
+=== P7 : cycle de vie d'une émission (ajout du lot L7)
+
+Ce complément ne change aucune interface figée : `present` et `cleanup` restent utilisables seuls.
+
+[source,crystal]
+----
+abstract class Solver
+  record Challenge, domain : String, token : String, key_authorization : String
+
+  # Publie toutes les preuves, attend, exécute le bloc, puis nettoie quoi
+  # qu'il arrive. Rend les erreurs du nettoyage, déjà affichées.
+  def solve(challenges : Array(Challenge), & : ->) : Array(Error)
+end
+----
+
+* Les défis d'une même commande sont donnés ensemble : le service n'est arrêté qu'une fois, et la propagation DNS n'est attendue qu'une fois.
+* Une liste d'erreurs non vide n'annule pas le certificat obtenu, mais impose un code de sortie d'erreur.
+
 [[propositions]]
 == Propositions à valider par l'opérateur
 

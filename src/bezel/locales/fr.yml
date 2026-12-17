@@ -50,6 +50,7 @@ cli:
       Affiche un exemple de configuration commenté.
       Forme courte : bezel s
   help_hint: "Utilisez `bezel help` pour l'aide globale."
+  interrupted: "Arrêt demandé par un signal"
   missing_argument: "Erreur : l'option %{option} attend une valeur"
   missing_command: "Erreur : aucune sous-commande spécifiée"
   no_help_topic: "Aide indisponible pour « %{topic} » (sous-commandes : %{known})."
@@ -71,6 +72,12 @@ cli:
         help [SOUS-COMMANDE]             Affiche l'aide
 
     Options globales :
+command:
+  failed: "%{program} a échoué (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret."
+  not_found: "%{program} : programme absent ou non exécutable (un chemin absolu est obligatoire)"
+  not_started: "%{program} : lancement impossible (%{reason})"
+  timeout: "%{program} : arrêté, car toujours en cours après %{seconds} secondes"
+  world_writable: "%{program} : programme modifiable par tous, refusé ; retirez ce droit (chmod o-w)"
 config:
   alias_without_dns: "%{path} : un alias DNS demande un solveur de type dns ou dns-hook, ce que « %{solver} » n'est pas"
   duplicate_certificate: "%{path} : un autre certificat a déjà « %{domain} » pour nom principal"
@@ -104,6 +111,13 @@ config:
   unsupported_version: "version : seule la version %{supported} du schéma est prise en charge"
   wildcard_without_dns: "%{path} : « %{domain} » demande un solveur de type dns ou dns-hook"
   world_writable: "%{path} : fichier modifiable par tous, alors que ses commandes sont exécutées ; retirez ce droit (chmod o-w)"
+solver:
+  cleanup_failed: "Le nettoyage d'une preuve a échoué (%{reason})"
+  invalid_token: "L'autorité a envoyé un jeton de défi invalide"
+  port_unavailable: "%{address}, port %{port} : écoute impossible (%{reason})"
+  service_down: "SERVICE ARRÊTÉ : Bezel n'a pas réussi à le relancer après la validation. Relancez-le vous-même : %{command}"
+  symlink: "%{path} : lien symbolique refusé"
+  webroot_failed: "%{path} : %{reason}"
 store:
   account_key_exists: "Le compte « %{account} » a déjà une clé"
   corrupt: "%{path} : fichier absent ou contenu illisible"

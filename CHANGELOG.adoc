@@ -8,6 +8,24 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.4 — 2026-12-17
+
+Work package L7: HTTP-01 solvers.
+
+=== Added
+
+* `Bezel::Solver`: publishes and removes challenge responses. `solve`
+  handles all the challenges of an order and guarantees the cleanup, even
+  after a failure, an exception, SIGTERM, SIGINT or SIGHUP.
+* `Bezel::Solvers::Webroot`: writes the response under the root of a web
+  server, readable by it, without following symbolic links.
+* `Bezel::Solvers::Standalone`: HTTP server run by Bezel, over IPv4 and
+  IPv6. The service that holds the port is stopped once and always started
+  again. Bezel checks that the port is free before, and that the service
+  answers after.
+* `Bezel::Runner`: runs external programs without a shell, with a rebuilt
+  environment and a time limit.
+
 == v0.1.3 — 2026-12-17
 
 Work package L6: configuration and storage.

@@ -9,7 +9,7 @@ WARNING: Bezel is under construction and cannot issue certificates yet.
 
 == Status
 
-What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration and the storage of keys and certificates.
+What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, and the HTTP-01 solvers (webroot and standalone), which the command line does not use yet.
 The `bezel` command can print a configuration example and check your configuration.
 
 What is planned, in order:

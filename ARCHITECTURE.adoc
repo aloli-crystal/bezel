@@ -10,7 +10,7 @@ Il est court à ce stade et se complète lot par lot.
 
 == État actuel
 
-Le socle, les messages, la configuration et le stockage existent :
+Le socle, les messages, la configuration, le stockage et les solveurs HTTP-01 existent :
 
 [source]
 ----
@@ -19,10 +19,14 @@ src/bezel/config.cr   configuration TOML : schéma et validation
 src/bezel/domain.cr   validation des noms de domaine
 src/bezel/error.cr    erreurs typées : une clé de message et ses paramètres
 src/bezel/messages.cr couche de messages
+src/bezel/runner.cr   exécution des programmes externes
+src/bezel/solver.cr   classe abstraite des solveurs, cycle de vie d'une émission
+src/bezel/solvers/    un fichier par solveur
 src/bezel/store.cr    arborescence d'état, verrou, remplacement des certificats
 src/bezel/store/      accès aux fichiers, descriptions en JSON
 examples/bezel.toml   exemple de configuration, embarqué pour `bezel sample`
 src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
+src/bezel/teardown.cr actions exécutées quoi qu'il arrive, signaux compris
 src/bezel/version.cr  version, lue dans shard.yml à la compilation
 src/cli.cr            ligne de commande : aide, version, `check` et `sample`
 ----
@@ -83,6 +87,38 @@ Chaque répertoire de Bezel doit appartenir à l'utilisateur courant et n'être 
 Le répertoire d'état lui-même peut être un lien posé par l'administrateur, mais il doit appartenir à l'utilisateur courant et ne pas être modifiable par tous.
 Une commande lancée en root est donc refusée si l'état appartient à `acme`, au lieu d'y laisser des fichiers illisibles pour `acme`.
 
+== Solveurs
+
+Une émission appelle `Solver#solve` avec tous les défis de la commande et un bloc qui demande la validation.
+
+. Chaque preuve est publiée par `present`.
+. `settle` attend une seule fois qu'elles soient visibles.
+. Le bloc s'exécute.
+. Chaque preuve est retirée par `cleanup`, puis `finish` libère le reste.
+
+L'étape 4 est garantie par `Teardown`, y compris sur SIGTERM, SIGINT et SIGHUP.
+Une étape en cours se termine d'abord : relancer un service pendant que sa commande d'arrêt tourne encore le laisserait arrêté.
+Une erreur de nettoyage est affichée tout de suite et rendue par `solve`, sans être levée.
+
+*Webroot.*
+Chaque niveau sous la racine est ouvert sans suivre de lien, puis les opérations se font par rapport au descripteur ouvert (`openat`, `renameat`, `unlinkat`).
+Le fichier retiré est celui qui a été créé, reconnu à son numéro d'inode.
+
+*Standalone.*
+Le service est arrêté une fois et relancé une fois par émission.
+La relance attend que le port soit libre, exécute `start_command`, puis vérifie que le service répond là où il répondait avant l'arrêt.
+Elle est essayée trois fois.
+Un échec de `stop_command` n'arrête pas l'émission si le port est libre, car `service … onestop` échoue quand le service est déjà arrêté.
+
+== Programmes externes
+
+Tout programme est lancé par `Runner`.
+
+* Une commande est une liste d'arguments ; le programme est un chemin absolu, refusé s'il est modifiable par tous.
+* L'environnement est reconstruit : `PATH` fixe, quelques variables de session et de langue, puis celles que l'appelant nomme.
+* Les sorties vont dans `/dev/null`. Elles peuvent contenir un secret, et un service lancé par la commande garderait un tube ouvert.
+* Au-delà du délai, le programme reçoit SIGTERM, puis SIGKILL. Les programmes qu'il a lui-même lancés ne sont pas arrêtés.
+
 == Organisation visée
 
 `bezel` est le client en ligne de commande.
@@ -93,7 +129,7 @@ Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans
 | Module | Rôle prévu | Lot
 
 | `Bezel::Vault` | Lecture des identifiants dans le coffre `age` | L6b
-| `Bezel::Solver`, `Bezel::Solvers` | Solveurs de défi HTTP-01 et DNS-01 | L7, L8
+| `Bezel::Solvers` | Solveurs de défi DNS-01 | L8c, L8
 | `Bezel::Provider` | DSL et registre des fournisseurs DNS | L8c, L9
 | `Bezel::Renewal` | Seuil, décalage aléatoire, hook de déploiement | L10
 | `Bezel::CLI` | Sous-commandes | L10

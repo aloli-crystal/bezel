@@ -10,7 +10,7 @@ WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML et le stockage des clés et des certificats.
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, et les solveurs HTTP-01 (webroot et standalone), que la ligne de commande n'utilise pas encore.
 La commande `bezel` sait afficher un exemple de configuration et vérifier la vôtre.
 
 Ce qui est prévu, dans l'ordre :

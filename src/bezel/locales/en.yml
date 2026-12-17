@@ -46,6 +46,7 @@ cli:
       Prints a commented configuration example (comments in French).
       Short form: bezel s
   help_hint: "Use `bezel help` for the global help."
+  interrupted: "Stopped by a signal"
   missing_argument: "Error: option %{option} expects a value"
   missing_command: "Error: no subcommand given"
   no_help_topic: "No help available for \"%{topic}\" (subcommands: %{known})."
@@ -67,6 +68,12 @@ cli:
         help [SUBCOMMAND]                Show the help
 
     Global options:
+command:
+  failed: "%{program} failed (%{status}). Its output is not shown, because it may contain a secret."
+  not_found: "%{program}: program missing or not executable (an absolute path is required)"
+  not_started: "%{program}: cannot be started (%{reason})"
+  timeout: "%{program}: stopped, still running after %{seconds} seconds"
+  world_writable: "%{program}: refused, this program is writable by everyone; remove that permission (chmod o-w)"
 config:
   alias_without_dns: "%{path}: a DNS alias needs a solver of type dns or dns-hook, which \"%{solver}\" is not"
   duplicate_certificate: "%{path}: another certificate already has \"%{domain}\" as its main name"
@@ -100,6 +107,13 @@ config:
   unsupported_version: "version: only version %{supported} of the schema is supported"
   wildcard_without_dns: "%{path}: \"%{domain}\" needs a solver of type dns or dns-hook"
   world_writable: "%{path}: anyone can modify this file, whose commands are executed; remove that permission (chmod o-w)"
+solver:
+  cleanup_failed: "Cleaning up a challenge response failed (%{reason})"
+  invalid_token: "The authority sent an invalid challenge token"
+  port_unavailable: "%{address}, port %{port}: cannot listen (%{reason})"
+  service_down: "SERVICE DOWN: Bezel could not start it again after the validation. Start it yourself: %{command}"
+  symlink: "%{path}: symbolic link refused"
+  webroot_failed: "%{path}: %{reason}"
 store:
   account_key_exists: "Account \"%{account}\" already has a key"
   corrupt: "%{path}: file missing or unreadable content"

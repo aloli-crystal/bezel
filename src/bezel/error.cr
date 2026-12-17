@@ -32,4 +32,12 @@ module Bezel
   # Répertoire d'état inutilisable : permissions, verrou, contenu.
   class StoreError < Error
   end
+
+  # Programme externe absent, en échec ou trop lent.
+  class CommandError < Error
+  end
+
+  # Preuve d'un défi impossible à publier ou à retirer.
+  class SolverError < Error
+  end
 end

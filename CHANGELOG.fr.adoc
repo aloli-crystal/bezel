@@ -8,6 +8,24 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.4 — 2026-12-17
+
+Lot L7 : solveurs HTTP-01.
+
+=== Ajouté
+
+* `Bezel::Solver` : publication et retrait des preuves. `solve` enchaîne
+  tous les défis d'une commande et garantit le nettoyage, même après un
+  échec, une exception, SIGTERM, SIGINT ou SIGHUP.
+* `Bezel::Solvers::Webroot` : preuve déposée sous la racine d'un serveur
+  web, lisible par lui, sans suivre de lien symbolique.
+* `Bezel::Solvers::Standalone` : serveur HTTP tenu par Bezel, en IPv4 et
+  en IPv6. Le service qui tient le port est arrêté une fois et toujours
+  relancé. Bezel vérifie que le port est libre avant, et que le service
+  répond après.
+* `Bezel::Runner` : exécution des programmes externes sans interpréteur,
+  avec un environnement reconstruit et un délai maximal.
+
 == v0.1.3 — 2026-12-17
 
 Lot L6 : configuration et stockage.

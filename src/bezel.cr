@@ -2,7 +2,12 @@ require "./bezel/config"
 require "./bezel/domain"
 require "./bezel/error"
 require "./bezel/messages"
+require "./bezel/runner"
+require "./bezel/solver"
+require "./bezel/solvers/standalone"
+require "./bezel/solvers/webroot"
 require "./bezel/store"
+require "./bezel/teardown"
 require "./bezel/version"
 
 # Client ACME en ligne de commande pour FreeBSD, destiné à remplacer

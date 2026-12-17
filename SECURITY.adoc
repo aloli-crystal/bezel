@@ -14,6 +14,12 @@ The planned security design (file permissions, credential vault, hooks, privileg
 It is a plan, not a guarantee.
 This document will be completed as each part is implemented, and by the hardening work package (L11).
 
+== External programs and challenge files
+
+* External programs are started without a shell, from absolute paths, with a rebuilt environment and a time limit. Their output is never shown or logged.
+* In webroot mode, Bezel follows no symbolic link below the web root, and removes only the file it created.
+* In standalone mode, Bezel answers only for the expected token.
+
 == Supported versions
 
 Only the latest version on the `production` branch is supported.
