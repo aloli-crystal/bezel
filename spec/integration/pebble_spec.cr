@@ -379,7 +379,7 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
         calls.map(&.first).should eq(%w[present present cleanup cleanup])
         calls.map(&.[1]).uniq!.should eq(["_acme-challenge.#{domain}"])
         calls.map(&.last).uniq!.size.should eq(2)
-        lines(bench.path("txt-_acme-challenge.#{domain}")).should be_empty
+        txt_records("_acme-challenge.#{domain}").should be_empty
       end
     end
 
@@ -390,6 +390,35 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
         bench.write_dns_hook
         bench.run!(0, "issue", "*.#{domain}", "-a")
         bench.verify("*.#{domain}", ["*.#{domain}"])
+      end
+    end
+
+    it "alias DNS : refuse un CNAME absent, puis écrit et retire le TXT dans la zone de l'alias" do
+      domain, target = PebbleBench.domain, "validation-#{PebbleBench.domain}"
+      names = [domain, "*.#{domain}"]
+      with_tmpdir do |dir|
+        solver = PebbleBench::DNS_SOLVER + %(\nresolver = "#{ENV["ACME_PEBBLE_DNS"]}")
+        bench = PebbleBench.new(dir, solver, certificate(names, "script", %(challenge_aliases = { "#{domain}" = "#{target}" })))
+        bench.write_dns_hook
+
+        ["renew", "issue"].each do |command|
+          [[domain], [domain, "--apply"]].each do |args|
+            _, errors = bench.run!(1, [command] + args)
+            errors.should contain("CNAME absent")
+            errors.should contain("_acme-challenge.#{domain}. CNAME _acme-challenge.#{target}.")
+          end
+        end
+        lines(bench.path("dns.log")).should be_empty
+        bench.store.account("banc").should be_nil
+
+        challenge_server("set-cname", {host: "_acme-challenge.#{domain}.", target: "_acme-challenge.#{target}."})
+        bench.run!(0, "renew")[0].should contain("alias DNS : #{domain} validé par #{target}")
+        bench.run!(0, "renew", "--apply")
+        bench.verify(domain, names)
+        calls = lines(bench.path("dns.log")).map(&.split)
+        calls.map(&.first).should eq(%w[present present cleanup cleanup])
+        calls.map(&.[1]).uniq!.should eq(["_acme-challenge.#{target}"])
+        txt_records("_acme-challenge.#{target}").should be_empty
       end
     end
 
@@ -458,4 +487,12 @@ end
 
 private def challenge_server(action : String, data) : Nil
   HTTP::Client.post("#{ENV["ACME_PEBBLE_CHALLTESTSRV"]}/#{action}", body: data.to_json).success?.should be_true
+end
+
+# Valeurs du TXT *name* chez le serveur DNS du banc.
+private def txt_records(name : String) : Array(String)
+  host, _, port = ENV["ACME_PEBBLE_DNS"].rpartition(':')
+  output = IO::Memory.new
+  Process.run("dig", ["@#{host}", "-p", port, "+short", "TXT", "#{name}."], output: output).success?.should be_true
+  output.to_s.lines.select(&.starts_with?('"'))
 end

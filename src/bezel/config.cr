@@ -3,6 +3,7 @@ require "uri"
 require "./config/table"
 require "./domain"
 require "./error"
+require "./resolver"
 
 module Bezel
   # Configuration de Bezel, lue dans un fichier TOML et validée en entier :
@@ -64,6 +65,10 @@ module Bezel
       def initialize(@name : String)
       end
 
+      # Serveur DNS qui vérifie les alias, à la place de ceux du système.
+      def resolver : Socket::IPAddress?
+      end
+
       # Vrai si le solveur répond au défi DNS-01, seul à valider un wildcard.
       def dns? : Bool
         false
@@ -99,8 +104,9 @@ module Bezel
       getter cleanup_command : Command
       getter propagation_seconds : Int32
       getter credentials : Array(String)
+      getter resolver : Socket::IPAddress?
 
-      def initialize(name, @present_command, @cleanup_command, @propagation_seconds, @credentials)
+      def initialize(name, @present_command, @cleanup_command, @propagation_seconds, @credentials, @resolver = nil)
         super(name)
       end
 
@@ -115,8 +121,9 @@ module Bezel
       getter provider : String
       getter zones : Array(String)
       getter propagation_seconds : Int32
+      getter resolver : Socket::IPAddress?
 
-      def initialize(name, @provider, @zones, @propagation_seconds)
+      def initialize(name, @provider, @zones, @propagation_seconds, @resolver = nil)
         super(name)
       end
 
@@ -261,15 +268,15 @@ module Bezel
         Webroot.new(name, table.absolute_path("webroot"))
       when "standalone" then read_standalone(name, table)
       when "dns-hook"
-        table.allow("type", "present_command", "cleanup_command", "propagation_seconds", "credentials")
+        table.allow("type", "present_command", "cleanup_command", "propagation_seconds", "credentials", "resolver")
         DnsHook.new(name, table.command("present_command"), table.command("cleanup_command"),
-          propagation(table), table.references?("credentials") || [] of String)
+          propagation(table), table.references?("credentials") || [] of String, resolver(table))
       when "dns"
-        table.allow("type", "provider", "zones", "propagation_seconds")
+        table.allow("type", "provider", "zones", "propagation_seconds", "resolver")
         provider = table.string("provider")
         raise ConfigError.new("config.invalid_name", path: table.at("provider")) unless provider.matches?(Table::NAME)
         zones = (table.strings?("zones") || table.missing("zones")).map { |zone| table.domain("zones", zone) }
-        Dns.new(name, provider, zones, propagation(table))
+        Dns.new(name, provider, zones, propagation(table), resolver(table))
       else
         raise ConfigError.new("config.unknown_solver_type", path: table.at("type"),
           known: SOLVER_TYPES.join(", "))
@@ -278,6 +285,11 @@ module Bezel
 
     private def propagation(table : Table) : Int32
       table.integer("propagation_seconds", DEFAULT_PROPAGATION_SECONDS, 0..3600)
+    end
+
+    private def resolver(table : Table) : Socket::IPAddress?
+      return unless text = table.string?("resolver")
+      Resolver.parse_address(text) || raise ConfigError.new("config.invalid_resolver", path: table.at("resolver"))
     end
 
     private def read_standalone(name : String, table : Table) : Standalone

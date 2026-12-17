@@ -209,6 +209,7 @@ config:
   invalid_directory: "%{path} : URL https attendue, sans identifiant ni mot de passe"
   invalid_domain: "%{path} : nom de domaine invalide ici « %{domain} » (nom complet, en punycode s'il est accentué)"
   invalid_name: "%{path} : un nom contient des minuscules, des chiffres et des tirets, 63 caractères au plus"
+  invalid_resolver: "%{path} : adresse IP attendue, avec un port facultatif, par exemple 192.0.2.53 ou [2001:db8::53]:5353"
   missing: "%{path} : valeur obligatoire absente"
   not_absolute: "%{path} : chemin absolu attendu"
   not_boolean: "%{path} : true ou false attendu"
@@ -238,6 +239,7 @@ journal:
   account_created: "Compte « %{account} » créé : %{url}"
   account_found: "Compte « %{account} » retrouvé : %{url}"
   account_unchanged: "Compte « %{account} » : déjà enregistré"
+  alias_unverified: "%{name} : CNAME non vérifié, aucun serveur DNS n'a répondu. L'autorité tranchera"
   deployed: "%{name} : certificat déployé"
   issued: "%{name} : certificat enregistré, valable jusqu'au %{date}"
   issuing: "%{name} : demande d'un certificat pour %{domains}"
@@ -254,6 +256,7 @@ list:
   state: "ÉTAT"
 preview:
   account: "    compte : %{account} (%{directory})"
+  alias: "    alias DNS : %{domain} validé par %{target}"
   command: "    %{setting} : %{command}"
   deploy: "%{name} : le déploiement serait rejoué"
   domains: "    domaines : %{domains}"
@@ -277,6 +280,8 @@ renewal:
   postponed: "Nouvel essai reporté après un échec, pas avant le %{date}. Voyez `bezel list` ; `bezel issue` ou --force n'attendent pas"
   undeployed: "Le certificat est enregistré, mais le service n'utilise peut-être pas encore la dernière version. La prochaine exécution rejouera deploy_hook et reload"
 solver:
+  alias_elsewhere: "%{name} est un CNAME qui mène à %{found}, au lieu de %{target}. Corrigez-le chez votre hébergeur DNS"
+  alias_missing: "CNAME absent. Créez-le une fois chez votre hébergeur DNS : %{name}. CNAME %{target}. S'il vient d'être créé, votre serveur DNS peut mettre quelques minutes à le voir"
   cleanup_failed: "Le nettoyage d'une preuve a échoué (%{reason})"
   hook_failed: "Le script DNS %{program} (%{action}) a échoué pour « %{domain} » (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret : lancez-le à la main pour la voir."
   invalid_domain: "Nom de domaine invalide dans un défi : « %{domain} »"

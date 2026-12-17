@@ -125,7 +125,7 @@ SHELL=/bin/sh
 |===
 
 `issue`, `renew` and `register` are only a *dry run* without `--apply` (`-a`).
-A dry run writes nothing, does not contact the authority and runs no command.
+A dry run writes nothing, does not contact the authority and runs no command; it only checks the CNAME of DNS aliases.
 
 [cols="1,4",options="header"]
 |===
@@ -193,6 +193,39 @@ age -a -r SERVER_PUBLIC_KEY -r YOUR_PUBLIC_KEY -o credentials.toml.age credentia
 
 A solver of type `dns-hook` publishes the DNS-01 response with your own scripts, for wildcard certificates or an API that Bezel does not know.
 link:examples/dns-hook.sh[`examples/dns-hook.sh`] is an example for `nsupdate`, and describes, in French, what a script receives and must do.
+
+=== DNS alias
+
+An alias avoids giving a server rights over your main zone.
+Create a CNAME in that zone, once and for all:
+
+[source]
+----
+_acme-challenge.example.org. CNAME _acme-challenge.validation.example.net.
+----
+
+Bezel then writes its responses in the `validation.example.net` zone, the only one its token must be able to change:
+
+[source,toml]
+----
+[solvers.script]
+type = "dns-hook"
+present_command = ["/usr/local/libexec/bezel/dns-hook.sh"]
+cleanup_command = ["/usr/local/libexec/bezel/dns-hook.sh"]
+propagation_seconds = 60
+credentials = ["DNS_TSIG_KEY"]
+
+[[certificates]]
+domains = ["example.org", "*.example.org"]
+account = "letsencrypt"
+solver = "script"
+challenge_aliases = { "example.org" = "validation.example.net" }
+----
+
+Bezel checks the CNAME before every request, and already in a dry run.
+If it is missing or leads elsewhere, nothing is written or requested.
+If no DNS server answers, Bezel says so and lets the authority decide.
+`resolver`, in the solver, selects another DNS server than those of the system.
 
 === State
 

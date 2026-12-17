@@ -85,6 +85,9 @@ accept_terms = false
 #provider = "gandi"
 #zones = ["example.net", "validation.example.org"]
 #propagation_seconds = 60
+# Serveur DNS qui vérifie les CNAME des alias (voir la fin de ce fichier), s'il
+# ne faut pas ceux du système. Existe aussi pour dns-hook.
+#resolver = "192.0.2.53"
 
 # dns-hook : vos propres scripts (modèle : examples/dns-hook.sh). Ils
 # reçoivent BEZEL_ACTION (present ou cleanup), BEZEL_DOMAIN,
@@ -137,7 +140,7 @@ accept_terms = false
 
 # Alias DNS : _acme-challenge.example.org est un CNAME, posé une fois, vers
 # _acme-challenge.validation.example.org. Écrivez les noms sans
-# « _acme-challenge. » ni « *. ».
+# « _acme-challenge. » ni « *. ». Bezel vérifie ce CNAME avant chaque demande.
 #[[certificates]]
 #domains = ["example.org", "*.example.org"]
 #account = "letsencrypt"

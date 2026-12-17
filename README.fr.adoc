@@ -126,7 +126,7 @@ SHELL=/bin/sh
 |===
 
 `issue`, `renew` et `register` ne font que *simuler* sans `--apply` (`-a`).
-La simulation n'écrit rien, ne contacte pas l'autorité et ne lance aucune commande.
+La simulation n'écrit rien, ne contacte pas l'autorité et ne lance aucune commande ; elle vérifie seulement les CNAME des alias DNS.
 
 [cols="1,4",options="header"]
 |===
@@ -194,6 +194,39 @@ age -a -r CLE_PUBLIQUE_DU_SERVEUR -r VOTRE_CLE_PUBLIQUE -o credentials.toml.age 
 
 Un solveur de type `dns-hook` publie la preuve DNS-01 avec vos scripts, pour les certificats wildcard ou une API que Bezel ne connaît pas.
 link:examples/dns-hook.sh[`examples/dns-hook.sh`] est un exemple pour `nsupdate`, et décrit ce qu'un script reçoit et doit respecter.
+
+=== Alias DNS
+
+Un alias évite de donner à un serveur les droits sur votre zone principale.
+Posez une fois pour toutes un CNAME dans cette zone :
+
+[source]
+----
+_acme-challenge.example.org. CNAME _acme-challenge.validation.example.net.
+----
+
+Bezel écrit alors ses preuves dans la zone `validation.example.net`, la seule que son jeton doit pouvoir modifier :
+
+[source,toml]
+----
+[solvers.script]
+type = "dns-hook"
+present_command = ["/usr/local/libexec/bezel/dns-hook.sh"]
+cleanup_command = ["/usr/local/libexec/bezel/dns-hook.sh"]
+propagation_seconds = 60
+credentials = ["DNS_TSIG_KEY"]
+
+[[certificates]]
+domains = ["example.org", "*.example.org"]
+account = "letsencrypt"
+solver = "script"
+challenge_aliases = { "example.org" = "validation.example.net" }
+----
+
+Bezel vérifie le CNAME avant chaque demande, et dès la simulation.
+S'il manque ou mène ailleurs, rien n'est écrit ni demandé.
+Si aucun serveur DNS ne répond, Bezel le dit et laisse l'autorité trancher.
+`resolver`, dans le solveur, désigne un autre serveur DNS que ceux du système.
 
 === État
 

@@ -1,4 +1,5 @@
 require "./authority"
+require "./challenge_alias"
 require "./journal"
 require "./runner"
 require "./situation"
@@ -131,6 +132,7 @@ module Bezel
       authority = @authorities[certificate.account.name] ||= @authority.call(certificate.account)
       authority.ordered = false
       failures = begin
+        check_aliases(certificate)
         with_hooks(certificate) { obtain(certificate, authority) }
       rescue ex
         error = Renewal.wrap(ex)
@@ -139,6 +141,12 @@ module Bezel
         return Outcome::Failed
       end
       failures.empty? ? Outcome::Done : Outcome::Failed
+    end
+
+    private def check_aliases(certificate : Config::Certificate) : Nil
+      ChallengeAlias.check(certificate).each do |name|
+        @journal.info("journal.alias_unverified", name: name)
+      end
     end
 
     private def postponed(date : Time) : Error
@@ -246,6 +254,7 @@ module Bezel
         end
         @journal.info("preview.issue", name: name, reason: reason(situation))
         describe_request(certificate)
+        check_aliases(certificate)
         return Outcome::Done
       end
       if situation.undeployed?
@@ -267,6 +276,9 @@ module Bezel
         @journal.info("preview.terms", account: account.name) unless account.accept_terms
       end
       @journal.info("preview.solver", solver: certificate.solver.name)
+      certificate.challenge_aliases.each do |domain, target|
+        @journal.info("preview.alias", domain: domain, target: target)
+      end
       command("pre_hook", certificate.pre_hook)
       case solver = certificate.solver
       when Config::Standalone

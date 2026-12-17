@@ -8,6 +8,19 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.9 — 2026-12-17
+
+Lot L8b : mode alias DNS.
+
+=== Ajouté
+
+* Contrôle du CNAME `_acme-challenge.<domaine>` de chaque alias avant de
+  contacter l'autorité et d'écrire quoi que ce soit, aussi en simulation.
+  Le message d'erreur donne l'enregistrement à créer.
+* `resolver` dans un solveur DNS : serveur DNS à interroger pour ce
+  contrôle, à la place de ceux du système.
+* Scénario de bout en bout avec un CNAME face à Pebble.
+
 == v0.1.8 — 2026-12-17
 
 Lot L10 : ligne de commande, émission et renouvellement.

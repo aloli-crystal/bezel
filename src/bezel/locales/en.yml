@@ -205,6 +205,7 @@ config:
   invalid_directory: "%{path}: expected an https URL, without user name or password"
   invalid_domain: "%{path}: domain name not valid here \"%{domain}\" (full name, in punycode if it has accents)"
   invalid_name: "%{path}: a name contains lowercase letters, digits and hyphens, 63 characters at most"
+  invalid_resolver: "%{path}: expected an IP address with an optional port, for example 192.0.2.53 or [2001:db8::53]:5353"
   missing: "%{path}: required value is missing"
   not_absolute: "%{path}: expected an absolute path"
   not_boolean: "%{path}: expected true or false"
@@ -234,6 +235,7 @@ journal:
   account_created: "Account \"%{account}\" created: %{url}"
   account_found: "Account \"%{account}\" found: %{url}"
   account_unchanged: "Account \"%{account}\": already registered"
+  alias_unverified: "%{name}: CNAME not checked, no DNS server answered. The authority will decide"
   deployed: "%{name}: certificate deployed"
   issued: "%{name}: certificate saved, valid until %{date}"
   issuing: "%{name}: requesting a certificate for %{domains}"
@@ -250,6 +252,7 @@ list:
   state: "STATE"
 preview:
   account: "    account: %{account} (%{directory})"
+  alias: "    DNS alias: %{domain} validated through %{target}"
   command: "    %{setting}: %{command}"
   deploy: "%{name}: the deployment would be run again"
   domains: "    domains: %{domains}"
@@ -273,6 +276,8 @@ renewal:
   postponed: "Next attempt postponed after a failure, not before %{date}. See `bezel list`; `bezel issue` or --force do not wait"
   undeployed: "The certificate is saved, but the service may not use the latest version yet. The next run will run deploy_hook and reload again"
 solver:
+  alias_elsewhere: "%{name} is a CNAME that leads to %{found} instead of %{target}. Fix it at your DNS host"
+  alias_missing: "Missing CNAME. Create it once at your DNS host: %{name}. CNAME %{target}. If you have just created it, your DNS server may need a few minutes to see it"
   cleanup_failed: "Cleaning up a challenge response failed (%{reason})"
   hook_failed: "The DNS script %{program} (%{action}) failed for \"%{domain}\" (%{status}). Its output is not shown, because it may contain a secret: run it by hand to see it."
   invalid_domain: "Invalid domain name in a challenge: \"%{domain}\""

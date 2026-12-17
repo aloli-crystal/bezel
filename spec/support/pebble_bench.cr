@@ -58,14 +58,13 @@ class PebbleBench
     "BANC_EAB_HMAC" => ENV["ACME_PEBBLE_EAB_HMAC"]? || "",
   }
 
-  # Lance Bezel et attend sa fin : {code, sortie, erreurs}.
-  def run(*args : String) : {Int32, String, String}
-    Program.cli.run(arguments(args.to_a), env: ENVIRONMENT)
-  end
-
   # Lance Bezel et échoue si le code de sortie n'est pas *code*.
   def run!(code : Int32, *args : String) : {String, String}
-    status, output, errors = run(*args)
+    run!(code, args.to_a)
+  end
+
+  def run!(code : Int32, args : Array(String)) : {String, String}
+    status, output, errors = Program.cli.run(arguments(args), env: ENVIRONMENT)
     fail "bezel #{args.join(' ')} : code #{status} au lieu de #{code}\n#{output}#{errors}" unless status == code
     {output, errors}
   end

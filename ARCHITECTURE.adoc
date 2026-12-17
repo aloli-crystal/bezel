@@ -16,6 +16,7 @@ Bezel émet, renouvelle et déploie des certificats. Les fournisseurs DNS intég
 ----
 src/bezel.cr          module Bezel
 src/bezel/authority.cr compte auprès d'une autorité, émission, reprises
+src/bezel/challenge_alias.cr contrôle des CNAME du mode alias DNS
 src/bezel/config.cr   configuration TOML : schéma et validation
 src/bezel/dns_entry.cr enregistrement DNS, guillemets des TXT
 src/bezel/domain.cr   validation des noms de domaine
@@ -26,6 +27,7 @@ src/bezel/messages.cr couche de messages
 src/bezel/provider.cr registre des fournisseurs DNS
 src/bezel/provider/   base, capacité Dns, puis un fichier par fournisseur
 src/bezel/renewal.cr  émission, hooks, déploiement, délais après un échec
+src/bezel/resolver.cr lecture d'un CNAME par UDP
 src/bezel/runner.cr   exécution des programmes externes
 src/bezel/situation.cr état d'un certificat comparé à la configuration
 src/bezel/solver.cr   classe abstraite des solveurs, cycle de vie d'une émission
@@ -158,7 +160,9 @@ Il a dix minutes ; un échec donne son code de sortie, jamais ses sorties.
 
 *Alias DNS.*
 Les deux solveurs DNS écrivent sous le domaine visé par l'alias, s'il y en a un.
-Le contrôle du CNAME et la validation de bout en bout relèvent du lot L8b.
+`ChallengeAlias` vérifie le CNAME avant la commande : absent, il ferait échouer la validation, et chaque échec compte dans les limites de débit.
+`Resolver` lit ce CNAME, car la bibliothèque standard de Crystal ne sait lire que les adresses ; c'est une question UDP, sans dépendance.
+La réponse n'est pas authentifiée, mais elle ne sert qu'à refuser plus tôt ; un serveur muet ne bloque rien.
 
 == Émission et renouvellement
 
