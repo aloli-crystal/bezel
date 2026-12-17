@@ -9,7 +9,8 @@ WARNING: Bezel is under construction and cannot issue certificates yet.
 
 == Status
 
-What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, and a `bezel` command that only prints its help and its version.
+What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration and the storage of keys and certificates.
+The `bezel` command can print a configuration example and check your configuration.
 
 What is planned, in order:
 
@@ -45,9 +46,30 @@ After an update, run `shards build --release` again: the link stays valid.
 ----
 bezel help
 bezel --version
+bezel sample > bezel.toml
+bezel check --config bezel.toml
 ----
 
 `-h` and `--help` are equivalent to `help`, and `-v` to `--version`.
+
+=== Configuration
+
+Bezel reads `/usr/local/etc/bezel/bezel.toml`, or the file given with `-c`.
+link:examples/bezel.toml[`examples/bezel.toml`] describes every setting (comments in French).
+The file never contains a secret, only names of vault variables.
+
+=== State
+
+Keys and certificates are stored in `/var/db/acme/bezel`.
+`-s` replaces `/var/db/acme`; the `bezel` subdirectory stays.
+Bezel never reads or writes the data of `acme.sh` in `/var/db/acme`.
+
+Run Bezel as the user who owns the state directory (`acme` with the conventions of the FreeBSD port).
+
+Services read `certs/<domain>/current/fullchain.pem` and `certs/<domain>/current/privkey.pem`.
+These paths do not change when a certificate is renewed.
+
+=== Language
 
 The messages are in French or in English, according to `LC_ALL`, `LC_MESSAGES` or `LANG`.
 To add another language without recompiling, copy `src/bezel/locales/en.yml` to `/usr/local/share/bezel/locales/<language>.yml` and translate it.

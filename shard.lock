@@ -4,3 +4,7 @@ shards:
     git: https://github.com/crystal-ameba/ameba.git
     version: 1.7.0
 
+  toml:
+    git: https://github.com/aloli-crystal/toml.git
+    version: 0.1.7+git.commit.3cd645c67b83ce5b055bb0ae041d68fc354c7281
+

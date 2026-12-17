@@ -27,16 +27,89 @@ acme:
   unsupportedIdentifier: "The authority does not accept this kind of identifier."
   userActionRequired: "The authority requires an action from you, described on its website."
 cli:
+  check:
+    no_store: "%{path}: no stored state yet"
+    ok:
+      one: "%{path}: valid configuration, %{count} certificate"
+      other: "%{path}: valid configuration, %{count} certificates"
+    store_ok: "%{path}: valid state"
+  error: "Error: %{message}"
+  help:
+    check: |-
+      Usage: bezel check [-c FILE] [-s DIRECTORY]
+
+      Checks the configuration and the stored state, without changing anything.
+      Short form: bezel c
+    sample: |-
+      Usage: bezel sample
+
+      Prints a commented configuration example (comments in French).
+      Short form: bezel s
   help_hint: "Use `bezel help` for the global help."
   missing_argument: "Error: option %{option} expects a value"
   missing_command: "Error: no subcommand given"
-  no_help_topic: "No help available for \"%{topic}\"."
+  no_help_topic: "No help available for \"%{topic}\" (subcommands: %{known})."
   option:
+    config: "Configuration file (default: %{path})"
     help: "Show this help"
+    state_dir: "State directory (default: %{path})"
     version: "Show the version"
+  system_error: "%{path}: %{reason}"
+  unexpected_argument: "Error: unexpected argument \"%{argument}\""
   unknown_command: "Error: unknown subcommand \"%{command}\""
   unknown_option: "Unknown option: %{option}"
   usage: |-
     Usage: bezel SUBCOMMAND [options]
 
+    Subcommands:
+        check, c                         Check the configuration and the state
+        sample, s                        Print a configuration example
+        help [SUBCOMMAND]                Show the help
+
     Global options:
+config:
+  alias_without_dns: "%{path}: a DNS alias needs a solver of type dns or dns-hook, which \"%{solver}\" is not"
+  duplicate_certificate: "%{path}: another certificate already has \"%{domain}\" as its main name"
+  duplicate_domain: "%{path}: a domain is listed twice"
+  invalid_address: "%{path}: invalid IP address"
+  invalid_contact: "%{path}: a contact is written `mailto:name@domain`, one address per entry"
+  invalid_directory: "%{path}: expected an https URL, without user name or password"
+  invalid_domain: "%{path}: domain name not valid here \"%{domain}\" (full name, in punycode if it has accents)"
+  invalid_name: "%{path}: a name contains lowercase letters, digits and hyphens, 63 characters at most"
+  missing: "%{path}: required value is missing"
+  not_absolute: "%{path}: expected an absolute path"
+  not_boolean: "%{path}: expected true or false"
+  not_command: "%{path}: expected a command as a list of arguments, with an absolute program path, for example [\"/usr/bin/true\", \"argument\"]"
+  not_found: "%{path}: configuration file not found"
+  not_integer: "%{path}: expected an integer from %{min} to %{max}"
+  not_reference: "%{path}: expected the name of a vault variable (uppercase letters, digits and at least one `_`, for example GANDI_PAT), never the secret itself"
+  not_string: "%{path}: expected a non-empty string"
+  not_strings: "%{path}: expected a non-empty list of strings"
+  not_table: "%{path}: expected a table"
+  not_tables: "%{path}: expected an array of tables, written [[%{path}]]"
+  outside_zones: "%{path}: \"%{domain}\" is in none of the zones of solver \"%{solver}\""
+  structure: "Invalid TOML: a key or a table is defined twice"
+  syntax: "Invalid TOML at line %{line}, column %{column}"
+  unknown_account: "%{path}: this account is not defined in [accounts]"
+  unknown_alias: "%{path}: \"%{domain}\" is not a domain of the certificate (write it without `*.`)"
+  unknown_key: "%{path}: unknown key (allowed keys: %{known})"
+  unknown_key_type: "%{path}: unsupported key type (allowed value: %{known})"
+  unknown_solver: "%{path}: this solver is not defined in [solvers]"
+  unknown_solver_type: "%{path}: unknown solver type (allowed types: %{known})"
+  unreadable: "%{path}: cannot be read (%{reason})"
+  unsupported_version: "version: only version %{supported} of the schema is supported"
+  wildcard_without_dns: "%{path}: \"%{domain}\" needs a solver of type dns or dns-hook"
+  world_writable: "%{path}: anyone can modify this file, whose commands are executed; remove that permission (chmod o-w)"
+store:
+  account_key_exists: "Account \"%{account}\" already has a key"
+  corrupt: "%{path}: file missing or unreadable content"
+  foreign: "%{path}: this directory was not created by Bezel"
+  invalid_name: "Name rejected as a directory name: \"%{name}\""
+  invalid_pem: "%{file}: unexpected PEM content"
+  locked: "%{path}: another Bezel run is in progress"
+  not_directory: "%{path}: not a directory"
+  not_file: "%{path}: not a regular file"
+  owner: "%{path} belongs to \"%{owner}\": run Bezel as that user"
+  permissions: "%{path}: permissions are too open (%{mode})"
+  symlink: "%{path}: symbolic link rejected"
+  unsupported_format: "%{path}: unsupported storage version (expected: %{supported})"

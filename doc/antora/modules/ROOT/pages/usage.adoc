@@ -1,11 +1,13 @@
 = Utilisation
 
-Seules l'aide et la version sont disponibles pour l'instant.
+L'émission de certificats n'existe pas encore : `check` vérifie la configuration et l'état enregistré, `sample` affiche un exemple de configuration.
 
 [source,shell]
 ----
 bezel help
 bezel --version
+bezel sample > bezel.toml
+bezel check --config bezel.toml
 ----
 
 `-h` et `--help` équivalent à `help`, et `-v` à `--version`.

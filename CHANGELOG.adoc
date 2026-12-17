@@ -8,6 +8,24 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.3 — 2026-12-17
+
+Work package L6: configuration and storage.
+
+=== Added
+
+* `Bezel::Config`: TOML configuration with accounts, solvers and
+  certificates, fully validated. Unknown keys are rejected, and so is a
+  secret written where the name of a vault variable is expected. Values
+  are not repeated in those messages.
+* `Bezel::Store`: account keys, accounts and certificates in
+  `/var/db/acme/bezel`, with 0700 directories, 0600 files, atomic
+  replacement and a lock against simultaneous runs.
+* `bezel check` verifies the configuration and the stored state without
+  changing anything, and `bezel sample` prints `examples/bezel.toml`.
+* `-c`/`--config` and `-s`/`--state-dir` options.
+* `toml` dependency.
+
 == v0.1.2 — 2026-12-17
 
 Work package L6c: message layer.

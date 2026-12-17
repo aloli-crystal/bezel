@@ -1,0 +1,115 @@
+# Configuration de Bezel : /usr/local/etc/bezel/bezel.toml
+#
+# Vérifiez vos changements avec `bezel check`.
+#
+# Ce fichier ne contient JAMAIS de secret. Là où il en faut un, écrivez le
+# NOM d'une variable du coffre (par exemple GANDI_PAT), pas sa valeur.
+#
+# Les lignes qui commencent par `#` sans espace sont des exemples : retirez
+# le `#` pour les activer. Tel quel, ce fichier ne demande aucun certificat.
+
+# Version du schéma de ce fichier.
+version = 1
+
+# ---------------------------------------------------------------------------
+# Comptes : un par autorité de certification. Le nom est libre (minuscules,
+# chiffres et tirets).
+# ---------------------------------------------------------------------------
+
+[accounts.letsencrypt]
+# URL du répertoire ACME de l'autorité.
+directory = "https://acme-v02.api.letsencrypt.org/directory"
+# Passez à true après avoir lu et accepté les conditions de l'autorité.
+accept_terms = false
+# Adresses de contact, facultatives.
+#contacts = ["mailto:admin@example.net"]
+
+# Autorité de test de Let's Encrypt : certificats non reconnus par les
+# navigateurs, limites de débit plus larges.
+#[accounts.letsencrypt-staging]
+#directory = "https://acme-staging-v02.api.letsencrypt.org/directory"
+#accept_terms = true
+
+# Autorité qui exige un compte externe (EAB) : noms des variables du coffre.
+#[accounts.interne]
+#directory = "https://acme.example.org/directory"
+#accept_terms = true
+#eab = { kid_env = "INTERNE_EAB_KID", hmac_key_env = "INTERNE_EAB_HMAC" }
+
+# ---------------------------------------------------------------------------
+# Solveurs : les façons de prouver que vous contrôlez un domaine.
+# ---------------------------------------------------------------------------
+
+# webroot : le serveur web en place sert les fichiers déposés dans
+# <webroot>/.well-known/acme-challenge/.
+#[solvers.web]
+#type = "webroot"
+#webroot = "/usr/local/www/acme"
+
+# standalone : Bezel écoute lui-même. stop_command et start_command vont
+# ensemble : elles arrêtent puis relancent le service qui tient le port.
+#[solvers.seul]
+#type = "standalone"
+#addresses = ["0.0.0.0"]
+#port = 80
+#stop_command = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "onestop"]
+#start_command = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "onestart"]
+
+# dns : fournisseur intégré. zones liste les zones que Bezel peut modifier
+# chez lui. propagation_seconds est l'attente avant la validation.
+#[solvers.gandi]
+#type = "dns"
+#provider = "gandi"
+#zones = ["example.net", "validation.example.org"]
+#propagation_seconds = 60
+
+# dns-hook : vos propres scripts. credentials nomme les variables du coffre
+# à leur transmettre dans l'environnement.
+#[solvers.script]
+#type = "dns-hook"
+#present_command = ["/usr/local/libexec/bezel/dns", "present"]
+#cleanup_command = ["/usr/local/libexec/bezel/dns", "cleanup"]
+#propagation_seconds = 120
+#credentials = ["MON_DNS_TOKEN"]
+
+# ---------------------------------------------------------------------------
+# Certificats. Le premier domaine est le nom principal : il donne son nom au
+# répertoire /var/db/acme/bezel/certs/<domaine>/current/, qui contient
+# fullchain.pem et privkey.pem.
+#
+# Une commande est une liste : le programme en chemin absolu, puis ses
+# arguments. Aucun interpréteur de commandes ne la lit.
+# ---------------------------------------------------------------------------
+
+#[[certificates]]
+#domains = ["www.example.com", "example.com"]
+#account = "letsencrypt"
+#solver = "web"
+# Renouveler quand il reste moins de renew_days jours (30 par défaut).
+#renew_days = 30
+# Type de clé : ec-256, seul pris en charge.
+#key_type = "ec-256"
+# Avant et après l'opération, même en cas d'échec pour post_hook.
+#pre_hook = ["/usr/local/libexec/bezel/avant"]
+#post_hook = ["/usr/local/libexec/bezel/apres"]
+# Après l'écriture complète d'un nouveau certificat : deploy_hook, puis
+# reload.
+#deploy_hook = ["/usr/local/libexec/bezel/deployer"]
+#reload = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "reload"]
+
+# Un wildcard ne couvre pas le domaine lui-même : citez les deux. Il demande
+# un solveur de type dns ou dns-hook.
+#[[certificates]]
+#domains = ["example.net", "*.example.net"]
+#account = "letsencrypt"
+#solver = "gandi"
+#reload = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "reload"]
+
+# Alias DNS : _acme-challenge.example.org est un CNAME, posé une fois, vers
+# _acme-challenge.validation.example.org. Écrivez les noms sans
+# « _acme-challenge. » ni « *. ».
+#[[certificates]]
+#domains = ["example.org", "*.example.org"]
+#account = "letsencrypt"
+#solver = "gandi"
+#challenge_aliases = { "example.org" = "validation.example.org" }

@@ -8,6 +8,25 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.3 — 2026-12-17
+
+Lot L6 : configuration et stockage.
+
+=== Ajouté
+
+* `Bezel::Config` : configuration TOML avec comptes, solveurs et
+  certificats, validée en entier. Une clé inconnue est refusée, comme un
+  secret écrit là où le nom d'une variable du coffre est attendu. Ces
+  messages ne recopient pas la valeur.
+* `Bezel::Store` : clés de compte, comptes et certificats dans
+  `/var/db/acme/bezel`, avec des répertoires en 0700, des fichiers en
+  0600, un remplacement atomique et un verrou contre les exécutions
+  simultanées.
+* `bezel check` vérifie la configuration et l'état enregistré sans rien
+  modifier, et `bezel sample` affiche `examples/bezel.toml`.
+* Options `-c`/`--config` et `-s`/`--state-dir`.
+* Dépendance `toml`.
+
 == v0.1.2 — 2026-12-17
 
 Lot L6c : couche de messages.

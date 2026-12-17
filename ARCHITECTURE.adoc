@@ -10,27 +10,78 @@ Il est court à ce stade et se complète lot par lot.
 
 == État actuel
 
-Le socle et la couche de messages existent :
+Le socle, les messages, la configuration et le stockage existent :
 
 [source]
 ----
 src/bezel.cr          module Bezel
+src/bezel/config.cr   configuration TOML : schéma et validation
+src/bezel/domain.cr   validation des noms de domaine
+src/bezel/error.cr    erreurs typées : une clé de message et ses paramètres
 src/bezel/messages.cr couche de messages
+src/bezel/store.cr    arborescence d'état, verrou, remplacement des certificats
+src/bezel/store/      accès aux fichiers, descriptions en JSON
+examples/bezel.toml   exemple de configuration, embarqué pour `bezel sample`
 src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
 src/bezel/version.cr  version, lue dans shard.yml à la compilation
-src/cli.cr            ligne de commande : aide et version
+src/cli.cr            ligne de commande : aide, version, `check` et `sample`
 ----
 
 == Messages
 
 Un texte destiné à l'utilisateur s'écrit d'abord dans `src/bezel/locales/fr.yml`, puis dans `en.yml`, et s'affiche avec `Messages.t("clé.à.points", nom: valeur)`.
 
-* La clé est écrite en toutes lettres dans l'appel : `spec/messages_locales_spec.cr` vérifie qu'elle existe, qu'aucune clé n'est orpheline et qu'aucun texte n'est en dur dans le code.
+* La clé est écrite en toutes lettres dans l'appel : `spec/messages_locales_spec.cr` vérifie qu'elle existe, qu'aucune clé n'est orpheline et qu'aucun texte n'est en dur dans le code. Les clés passées à `ConfigError.new` et `StoreError.new` sont contrôlées de la même façon.
 * `Messages.acme_error(code, params)` traduit une erreur du shard `acme`, avec les clés `acme.<code>`. Un code sans traduction donne un message générique qui cite le code.
 * `Messages.translate(clé, params)` sert quand la clé est déjà dans un objet, par exemple une erreur typée.
 * Les caractères de contrôle des paramètres sont remplacés à l'affichage, car certains viennent du réseau.
 * Le journal écrit la clé et les paramètres, pas le texte traduit.
 * La liste des langues embarquées vient du contenu du répertoire, lu à la compilation par la commande `ls`.
+
+== Configuration
+
+Le schéma est décrit, réglage par réglage, dans link:examples/bezel.toml[`examples/bezel.toml`], et une spec valide tous ses exemples.
+
+* Ajouter une clé facultative ne casse aucune configuration. Renommer ou retirer une clé demande de changer `Config::FORMAT`.
+* Une erreur nomme l'emplacement (`solvers.web.port`). Elle ne cite jamais la valeur, sauf un nom de domaine.
+* Le message du parseur TOML n'est pas repris, car il peut citer une valeur.
+* Un secret s'écrit par le nom d'une variable du coffre, dans une clé en `_env` ou dans `credentials`. Ce nom contient au moins un `_`, ce qui écarte la plupart des secrets collés par erreur.
+* Une commande est une liste d'arguments dont le programme est un chemin absolu.
+* Le solveur `dns` déclare ses zones : Bezel n'écrit pas ailleurs, et n'a pas à deviner la zone d'un domaine.
+
+== Stockage
+
+[source]
+----
+/var/db/acme/bezel/                      0700
+  format                                 version de l'arborescence : 1
+  lock                                   verrou (flock)
+  accounts/<compte>/account.key          clé privée du compte
+  accounts/<compte>/account.json         URL du compte, autorité, contacts
+  certs/<domaine>/current                lien vers generations/<id>
+  certs/<domaine>/generations/<id>/      fullchain.pem, privkey.pem, certificate.json
+----
+
+Tous les fichiers sont en 0600, dès leur création.
+Un certificat dont le nom principal est `{asterisk}.example.net` est dans `certs/_wildcard.example.net`.
+
+*Cohabitation avec `acme.sh`.*
+`/var/db/acme` contient aussi `.acme.sh/` et `certs/`, qui appartiennent à `acme.sh`.
+Bezel reste dans son sous-répertoire `bezel/`, et refuse ce répertoire s'il contient des fichiers sans le numéro de version qu'il y écrit.
+
+*Clé et chaîne cohérentes.*
+Une nouvelle paire est écrite en entier dans une nouvelle génération, puis le lien `current` est remplacé par `rename`.
+Une panne laisse donc soit l'ancienne paire, soit la nouvelle.
+La génération précédente est conservée, les autres sont effacées.
+
+*Verrou.*
+`flock` est libéré par le système quand le processus meurt, et n'est pas transmis aux programmes lancés par Bezel.
+Une lecture ne prend pas le verrou.
+
+*Accès.*
+Chaque répertoire de Bezel doit appartenir à l'utilisateur courant et n'être modifiable que par lui ; un lien symbolique y est refusé.
+Le répertoire d'état lui-même peut être un lien posé par l'administrateur, mais il doit appartenir à l'utilisateur courant et ne pas être modifiable par tous.
+Une commande lancée en root est donc refusée si l'état appartient à `acme`, au lieu d'y laisser des fichiers illisibles pour `acme`.
 
 == Organisation visée
 
@@ -41,8 +92,6 @@ Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans
 |===
 | Module | Rôle prévu | Lot
 
-| `Bezel::Config` | Lecture et validation de la configuration TOML | L6
-| `Bezel::Store` | Arborescence, permissions, écritures atomiques, verrou | L6
 | `Bezel::Vault` | Lecture des identifiants dans le coffre `age` | L6b
 | `Bezel::Solver`, `Bezel::Solvers` | Solveurs de défi HTTP-01 et DNS-01 | L7, L8
 | `Bezel::Provider` | DSL et registre des fournisseurs DNS | L8c, L9

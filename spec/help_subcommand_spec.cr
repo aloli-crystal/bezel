@@ -61,4 +61,58 @@ describe "bezel (ligne de commande)" do
       out_text.should contain("Show the version")
     end
   end
+
+  %w[check c sample s].each do |topic|
+    it "`help #{topic}` décrit la sous-commande" do
+      code, out_text, _ = run_cli(["help", topic])
+      code.should eq(0)
+      out_text.should contain("Usage : bezel #{topic.starts_with?('c') ? "check" : "sample"}")
+    end
+  end
+
+  %w[sample s].each do |name|
+    it "`#{name}` affiche l'exemple de configuration" do
+      run_cli([name]).should eq({0, File.read(File.join(Program::ROOT, "examples", "bezel.toml")), ""})
+    end
+  end
+
+  it "une option sans valeur et un argument en trop échouent" do
+    run_cli(["check", "--config"])[2].should contain("--config attend une valeur")
+    code, _, err_text = run_cli(["check", "foobar"])
+    code.should eq(1)
+    err_text.should contain("argument inattendu « foobar »")
+  end
+
+  describe "check" do
+    it "accepte une configuration valide et ne crée pas l'état" do
+      with_tmpdir do |dir|
+        example = File.join(Program::ROOT, "examples", "bezel.toml")
+        [["check", "-c", example, "-s", dir], ["c", "--config=#{example}", "--state-dir=#{dir}"]].each do |args|
+          code, out_text, err_text = run_cli(args)
+          code.should eq(0)
+          out_text.should contain("configuration valide, 0 certificat\n")
+          out_text.should contain("aucun état enregistré")
+          err_text.should be_empty
+        end
+        Dir.children(dir).should be_empty
+      end
+    end
+
+    it "signale une configuration fautive et un état fautif" do
+      with_tmpdir do |dir|
+        path = File.join(dir, "bezel.toml")
+        File.write(path, "version = 1\nversoin = 1\n")
+        code, out_text, err_text = run_cli(["check", "-c", path, "-s", dir])
+        code.should eq(1)
+        out_text.should be_empty
+        err_text.should contain("Erreur : versoin : clé inconnue")
+
+        File.write(path, "")
+        File.symlink("/etc", File.join(dir, "bezel"))
+        code, _, err_text = run_cli(["check", "-c", path, "-s", dir])
+        code.should eq(1)
+        err_text.should contain("lien symbolique refusé")
+      end
+    end
+  end
 end

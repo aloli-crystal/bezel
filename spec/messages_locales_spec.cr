@@ -7,16 +7,22 @@ require "./spec_helper"
 private SRC = File.join(Program::ROOT, "src")
 
 # Appels qui prennent une clé de message.
-private KEY_CALL = /\bMessages\.t\(/
+private KEY_CALL = /\b(?:Messages\.t|\w*Error\.new)\(/
 
 # Même appel, avec la clé écrite en toutes lettres.
-private LITERAL_KEY_CALL = /\bMessages\.t\(\s*"([^"#]+)"/
+private LITERAL_KEY_CALL = /\b(?:Messages\.t|\w*Error\.new)\(\s*"([^"#]+)"/
 
 # Familles de clés composées à l'exécution, jamais citées dans le code.
 private DYNAMIC_KEYS = /\Aacme\./
 
 # Chaîne qui contient au moins deux mots : un texte, pas un identifiant.
-private SENTENCE = /"[^"]*\p{L}{2,}[,;:]? +\p{L}{2,}[^"]*"/
+# Tout en capitales, c'est une étiquette PEM.
+private SENTENCE = /(?=.*\p{Ll})\p{L}{2,}[,;:]? +\p{L}{2,}/
+
+# Contenu des chaînes d'une ligne, sans les interpolations.
+private def strings(line : String) : Array(String)
+  line.gsub(/\#\{[^}]*\}/, "").scan(/"((?:[^"\\]|\\.)*)"/).map(&.[1])
+end
 
 # Lignes de code, sans les commentaires : {emplacement, texte}.
 private def code_lines : Array({String, String})
@@ -86,7 +92,7 @@ describe "fichiers de langue" do
   end
 
   it "aucun texte en dur dans le code" do
-    code_lines.select { |(_, line)| SENTENCE.matches?(line.gsub(/\#\{[^}]*\}/, "")) || !line.ascii_only? }
+    code_lines.select { |(_, line)| !line.ascii_only? || strings(line).any?(SENTENCE) }
       .map(&.[0]).should be_empty
   end
 end

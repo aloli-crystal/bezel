@@ -102,6 +102,7 @@ describe Bezel::Messages do
   it "embarque une langue ajoutée dans src/bezel/locales, sans toucher au code" do
     with_tmpdir do |dir|
       FileUtils.cp_r(File.join(Program::ROOT, "src"), File.join(dir, "src"))
+      FileUtils.cp_r(File.join(Program::ROOT, "examples"), File.join(dir, "examples"))
       FileUtils.cp(File.join(Program::ROOT, "shard.yml"), dir)
       write_language(File.join(dir, "src", "bezel", "locales"), "qq") { |text| "qq #{text}" }
 

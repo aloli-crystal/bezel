@@ -5,7 +5,7 @@ Client ACME (Let's Encrypt et autres autorités de certification) en ligne de co
 Il est destiné à remplacer `acme.sh`.
 
 WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
-La commande `bezel` n'affiche que son aide et sa version.
+La commande `bezel` affiche un exemple de configuration et vérifie la vôtre.
 
 * *Version* : voir l'xref:changelog.adoc[historique]
 * *Dépôt* : https://github.com/aloli-crystal/bezel[aloli-crystal/bezel]

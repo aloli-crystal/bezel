@@ -11,9 +11,20 @@ require "./bezel"
 
 alias Messages = Bezel::Messages
 
+private def abort_with(message : String, hint : Object) : NoReturn
+  STDERR.puts message
+  STDERR.puts hint
+  exit 1
+end
+
+config_path = Bezel::Config::DEFAULT_PATH
+state_dir = Bezel::Store::DEFAULT_STATE_DIR
+
 parser = OptionParser.new do |op|
   op.banner = Messages.t("cli.usage")
 
+  op.on("-c FILE", "--config=FILE", Messages.t("cli.option.config", path: config_path)) { |path| config_path = path }
+  op.on("-s DIR", "--state-dir=DIR", Messages.t("cli.option.state_dir", path: state_dir)) { |path| state_dir = path }
   op.on("-v", "--version", Messages.t("cli.option.version")) do
     puts "bezel #{Bezel::VERSION}"
     exit 0
@@ -23,36 +34,51 @@ parser = OptionParser.new do |op|
     exit 0
   end
 
-  op.invalid_option do |flag|
-    STDERR.puts Messages.t("cli.unknown_option", option: flag)
-    STDERR.puts op
-    exit 1
-  end
-  op.missing_option do |flag|
-    STDERR.puts Messages.t("cli.missing_argument", option: flag)
-    STDERR.puts op
-    exit 1
-  end
+  op.invalid_option { |flag| abort_with(Messages.t("cli.unknown_option", option: flag), op) }
+  op.missing_option { |flag| abort_with(Messages.t("cli.missing_argument", option: flag), op) }
 end
 
 positional = [] of String
 parser.unknown_args { |args| positional = args }
 parser.parse(ARGV)
 
-case command = positional.first?
-when nil
-  STDERR.puts Messages.t("cli.missing_command")
-  STDERR.puts parser
-  exit 1
-when "help"
-  if topic = positional[1]?.presence
-    STDERR.puts Messages.t("cli.no_help_topic", topic: topic)
-    STDERR.puts Messages.t("cli.help_hint")
-    exit 1
+command = positional.shift?
+if command.in?("check", "c", "sample", "s") && (extra = positional.first?)
+  abort_with(Messages.t("cli.unexpected_argument", argument: extra), parser)
+end
+
+begin
+  case command
+  when nil
+    abort_with(Messages.t("cli.missing_command"), parser)
+  when "help"
+    case topic = positional.first?.presence
+    when nil           then puts parser
+    when "check", "c"  then puts Messages.t("cli.help.check")
+    when "sample", "s" then puts Messages.t("cli.help.sample")
+    else
+      abort_with(Messages.t("cli.no_help_topic", topic: topic, known: {"check", "sample"}.join(", ")), Messages.t("cli.help_hint"))
+    end
+  when "check", "c"
+    config = Bezel::Config.load(config_path)
+    puts Messages.t("cli.check.ok", path: config_path, count: config.certificates.size)
+    store = Bezel::Store.new(state_dir)
+    if store.exists?
+      store.verify
+      puts Messages.t("cli.check.store_ok", path: store.root)
+    else
+      puts Messages.t("cli.check.no_store", path: store.root)
+    end
+  when "sample", "s"
+    print Bezel::Config::SAMPLE
+  else
+    abort_with(Messages.t("cli.unknown_command", command: command), parser)
   end
-  puts parser
-else
-  STDERR.puts Messages.t("cli.unknown_command", command: command)
-  STDERR.puts parser
+rescue ex : Bezel::Error
+  STDERR.puts Messages.t("cli.error", message: ex.localized)
+  exit 1
+rescue ex : File::Error
+  reason = Messages.t("cli.system_error", path: ex.file, reason: ex.os_error.try(&.message))
+  STDERR.puts Messages.t("cli.error", message: reason)
   exit 1
 end

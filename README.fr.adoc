@@ -10,7 +10,8 @@ WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, et une commande `bezel` qui n'affiche que son aide et sa version.
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML et le stockage des clés et des certificats.
+La commande `bezel` sait afficher un exemple de configuration et vérifier la vôtre.
 
 Ce qui est prévu, dans l'ordre :
 
@@ -46,9 +47,30 @@ Après une mise à jour, relancez `shards build --release` : le lien reste valab
 ----
 bezel help
 bezel --version
+bezel sample > bezel.toml
+bezel check --config bezel.toml
 ----
 
 `-h` et `--help` équivalent à `help`, et `-v` à `--version`.
+
+=== Configuration
+
+Bezel lit `/usr/local/etc/bezel/bezel.toml`, ou le fichier donné avec `-c`.
+link:examples/bezel.toml[`examples/bezel.toml`] décrit tous les réglages.
+Ce fichier ne contient jamais de secret, seulement des noms de variables du coffre.
+
+=== État
+
+Les clés et les certificats sont dans `/var/db/acme/bezel`.
+`-s` remplace `/var/db/acme` ; le sous-répertoire `bezel` reste.
+Bezel ne lit et n'écrit jamais les données d'`acme.sh` dans `/var/db/acme`.
+
+Lancez Bezel avec l'utilisateur propriétaire du répertoire d'état (`acme` selon les conventions du port FreeBSD).
+
+Les services lisent `certs/<domaine>/current/fullchain.pem` et `certs/<domaine>/current/privkey.pem`.
+Ces chemins ne changent pas quand un certificat est renouvelé.
+
+=== Langue
 
 Les messages sont en français ou en anglais, selon `LC_ALL`, `LC_MESSAGES` ou `LANG`.
 Pour ajouter une autre langue sans recompiler, copiez `src/bezel/locales/en.yml` vers `/usr/local/share/bezel/locales/<langue>.yml` et traduisez-le.

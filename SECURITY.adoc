@@ -6,7 +6,8 @@
 == Current state
 
 Bezel is under construction.
-The `bezel` command only prints its help and its version: it does not issue certificates, store keys or read credentials yet.
+It does not issue certificates or read credentials yet.
+The configuration and the storage of keys exist, and are described, in French, in link:ARCHITECTURE.adoc[`ARCHITECTURE.adoc`].
 Do not rely on it to manage certificates.
 
 The planned security design (file permissions, credential vault, hooks, privileges) is described, in French, in the link:docs/bezel-plan-de-portage.adoc[porting plan].
