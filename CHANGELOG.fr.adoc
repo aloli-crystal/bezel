@@ -8,6 +8,22 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] et le
 versioning suit https://semver.org/[SemVer]
 (3 chiffres pour création, 4 pour portage de gem Ruby).
 
+== v0.1.11 — 2026-12-18
+
+Lot L9a : fournisseur DNS intégré OVHcloud.
+
+=== Ajouté
+
+* Fournisseur `ovh` (shard `api-ovh`) : une valeur TXT est un enregistrement
+  créé puis supprimé seul, et la zone est publiée après chaque écriture.
+  Identifiants sous les noms de Beryl : `OVH_APPLICATION_KEY`,
+  `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`.
+* Requêtes des fournisseurs intégrés en HTTPS seulement, avec délais de
+  connexion et de lecture, et taille de réponse bornée.
+* `bezel check` et la simulation signalent un identifiant de fournisseur
+  absent du coffre, sans appeler l'API.
+* Droits minimaux de la clé consommateur OVH dans le README.
+
 == v0.1.10 — 2026-12-17
 
 Corrections après relecture des lots L6b, L7 et L8.

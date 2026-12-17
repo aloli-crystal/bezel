@@ -79,7 +79,20 @@ accept_terms = false
 #start_command = ["/usr/local/bin/sudo", "/usr/sbin/service", "nginx", "onestart"]
 
 # dns : fournisseur intégré (liste : `bezel providers`). zones liste les zones que Bezel peut modifier
-# chez lui. propagation_seconds est l'attente avant la validation.
+# chez lui. propagation_seconds est l'attente avant la validation. Les
+# identifiants sont dans le coffre ; leurs droits minimaux sont décrits dans
+# le README.
+#
+# OVHcloud. Coffre : OVH_APPLICATION_KEY, OVH_APPLICATION_SECRET,
+# OVH_CONSUMER_KEY, et OVH_ENDPOINT (facultatif, eu par défaut). Règles
+# d'accès de la clé consommateur, par zone : GET, POST et DELETE sur
+# /domain/zone/<zone>/record*, POST sur /domain/zone/<zone>/refresh.
+#[solvers.ovh]
+#type = "dns"
+#provider = "ovh"
+#zones = ["example.com"]
+#propagation_seconds = 60
+#
 #[solvers.gandi]
 #type = "dns"
 #provider = "gandi"

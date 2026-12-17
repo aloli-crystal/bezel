@@ -39,6 +39,18 @@ ensure
   socket.try(&.close)
 end
 
+# Bezel avec des fournisseurs DNS intégrés dont l'API est simulée.
+class BancProgram
+  class_getter instance : Program { Program.new("spec/support/providers/banc.cr") }
+end
+
+# Identifiants factices des fournisseurs simulés.
+BANC_CREDENTIALS = {
+  "OVH_APPLICATION_KEY"    => "cle-application-banc",
+  "OVH_APPLICATION_SECRET" => "secret-application-banc",
+  "OVH_CONSUMER_KEY"       => "cle-consommateur-banc",
+}
+
 class ServiceProgram
   class_getter instance : Program { Program.new("spec/support/service.cr") }
 end
@@ -392,6 +404,21 @@ if ENV["ACME_PEBBLE_DIRECTORY"]?
         calls.map(&.[1]).uniq!.should eq(["_acme-challenge.#{domain}"])
         calls.map(&.last).uniq!.size.should eq(2)
         txt_records("_acme-challenge.#{domain}").should be_empty
+      end
+    end
+
+    %w[ovh-banc].each do |provider|
+      it "fournisseur intégré #{provider} (API simulée) : wildcard et apex, chaque valeur retirée" do
+        domain = PebbleBench.domain
+        names = [domain, "*.#{domain}"]
+        with_tmpdir do |dir|
+          solver = %([solvers.banc]\ntype = "dns"\nprovider = "#{provider}"\nzones = ["example.net"]\npropagation_seconds = 0\n)
+          bench = PebbleBench.new(dir, solver, certificate(names, "banc"), vault: %([vault]\nsource = "environment"),
+            program: BancProgram.instance, env: BANC_CREDENTIALS)
+          bench.run!(0, "renew", "--apply")
+          bench.verify(domain, names)
+          txt_records("_acme-challenge.#{domain}").should be_empty
+        end
       end
     end
 

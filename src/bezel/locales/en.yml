@@ -73,6 +73,7 @@ authority:
 cli:
   about: "%{name}: %{message}"
   check:
+    credentials_ok: "%{provider}: credentials present in the vault"
     no_store: "%{path}: no stored state yet"
     ok:
       one: "%{path}: valid configuration, %{count} certificate"
@@ -268,6 +269,14 @@ preview:
   terms: "    warning: accept_terms is not true in account \"%{account}\", the authority will probably refuse"
 provider:
   api_error: "%{provider}: API error (%{detail})"
+  not_https: "Address refused for a DNS provider API: HTTPS is required (%{host})"
+  ovh:
+    application_key: "OVH application key"
+    application_secret: "OVH application secret"
+    consumer_key: "OVH consumer key, limited to the rules GET, POST and DELETE on /domain/zone/<zone>/record* and POST on /domain/zone/<zone>/refresh"
+    endpoint: "OVH API endpoint: %{known}"
+    unknown_endpoint: "OVH_ENDPOINT: unknown endpoint \"%{endpoint}\" (known: %{known})"
+  response_too_large: "Response of a DNS provider API too long (more than %{size} bytes)"
   unknown: "%{path}: unknown DNS provider \"%{provider}\" (known: %{known})"
   without_dns: "%{provider}: this provider does not manage DNS"
 reason:

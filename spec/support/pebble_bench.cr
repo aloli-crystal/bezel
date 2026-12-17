@@ -12,8 +12,11 @@ class PebbleBench
 
   # *certificates* et *solvers* sont du TOML. `DIR` y désigne le répertoire
   # du banc.
+  #
+  # *program* remplace la ligne de commande de Bezel, et *env* s'ajoute à son
+  # environnement.
   def initialize(@dir : String, @solvers : String, @certificates : String, @account : String = "",
-                 @vault : String = "")
+                 @vault : String = "", @program : Program? = nil, @env = {} of String => String)
     if ENV["PEBBLE_EAB_REQUIRED"]? == "1" && @account.empty?
       @account = %(eab = { kid_env = "BANC_EAB_KID", hmac_key_env = "BANC_EAB_HMAC" })
       @vault = %([vault]\nsource = "environment")
@@ -64,15 +67,19 @@ class PebbleBench
   end
 
   def run!(code : Int32, args : Array(String)) : {String, String}
-    status, output, errors = Program.cli.run(arguments(args), env: ENVIRONMENT)
+    status, output, errors = program.run(arguments(args), env: ENVIRONMENT.merge(@env))
     fail "bezel #{args.join(' ')} : code #{status} au lieu de #{code}\n#{output}#{errors}" unless status == code
     {output, errors}
   end
 
   # Lance Bezel sans attendre.
   def start(*args : String, error = Process::Redirect::Close) : Process
-    Process.new(Program.cli.path, arguments(args.to_a), env: {"LC_ALL" => "fr_FR.UTF-8"}.merge(ENVIRONMENT),
+    Process.new(program.path, arguments(args.to_a), env: {"LC_ALL" => "fr_FR.UTF-8"}.merge(ENVIRONMENT).merge(@env),
       error: error)
+  end
+
+  private def program : Program
+    @program || Program.cli
   end
 
   def id(name : String) : String

@@ -25,7 +25,7 @@ src/bezel/inventory.cr liste des certificats, en texte et en JSON
 src/bezel/journal.cr  affichage et fichier de journal
 src/bezel/messages.cr couche de messages
 src/bezel/provider.cr registre des fournisseurs DNS
-src/bezel/provider/   base, capacité Dns, puis un fichier par fournisseur
+src/bezel/provider/   base, capacité Dns, requêtes HTTPS, puis un fichier par fournisseur
 src/bezel/renewal.cr  émission, hooks, déploiement, délais après un échec
 src/bezel/resolver.cr lecture d'un CNAME par UDP
 src/bezel/process_group.cr programme lancé dans sa propre session
@@ -220,6 +220,17 @@ link:docs/ajouter-un-fournisseur.adoc[`docs/ajouter-un-fournisseur.adoc`] expliq
 * Le solveur enveloppe chaque verbe dans `guard`. Le texte d'une erreur est repris sans les secrets lus, coupé à 300 caractères, et l'erreur d'origine n'est pas attachée.
 * Le texte `help` d'un identifiant est évalué à l'affichage, pour suivre la langue.
 * Les versions par défaut de `add_value!` et `remove_value!` ne sont pas atomiques : une autre écriture sur le même nom, au même instant, peut être perdue.
+* `bezel check` et la simulation construisent les fournisseurs des certificats et appellent `check_credentials` : le coffre est lu, aucune API n'est appelée.
+* `Provider::Http` fait les requêtes des fournisseurs intégrés : HTTPS seulement, avec le contexte TLS par défaut de Crystal (certificat et nom vérifiés), 10 secondes pour se connecter, 30 pour chaque lecture ou écriture, réponse de 4 Mio au plus, une connexion par requête, aucune redirection suivie. Chaque fournisseur l'enveloppe dans le transport de son shard.
+* Les erreurs des shards `api-*` recopient le corps de la réponse : `failure` y masque les secrets. Une erreur du réseau n'est rapportée que par sa classe.
+
+=== OVHcloud (`provider/ovh.cr`)
+
+* Shard `api-ovh`. Une valeur est un enregistrement : `add_value!` en crée un, `remove_value!` supprime ceux qui portent exactement la valeur, aux guillemets près ; les autres valeurs du nom ne sont pas lues pour être réécrites. `refresh_zone!` publie la zone.
+* Un TXT est envoyé sans guillemets, comme le font `acme.sh` et lego ; la lecture accepte les deux formes.
+* La signature et le décalage d'horloge sont ceux du shard : l'heure d'OVH est lue une fois (`/auth/time`), puis le décalage est réutilisé.
+* `OVH_ENDPOINT` prend les noms de Beryl (`eu`, `kimsufi_eu`…) et ceux d'`acme.sh` (`ovh-eu`…). Un nom inconnu est refusé dès `bezel check`.
+* `replace_rrset!` ne modifie jamais un enregistrement : il supprime et crée. La clé n'a donc pas besoin de `PUT`.
 
 == Programmes externes
 
@@ -239,7 +250,8 @@ Tout programme est lancé par `Runner`.
 
 `bezel` est le client en ligne de commande.
 Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans le dépôt `aloli-crystal/acme`.
-Les fournisseurs OVH, Gandi et Hetzner restent à écrire (lot L9).
+Les fournisseurs intégrés s'appuient sur les shards `api-ovh`, `api-gandi` et `api-hetzner`, en Crystal pur : ils n'ajoutent aucune bibliothèque C.
+Les fournisseurs Gandi et Hetzner restent à écrire (lot L9).
 
 == Décisions
 

@@ -189,6 +189,9 @@ begin
     config = Bezel::Config.load(config_path)
     Bezel::Provider.check(config)
     puts Messages.t("cli.check.ok", path: config_path, count: config.certificates.size)
+    Bezel::Provider.check_credentials(config, Bezel::Vault.new(config.vault)).each do |name|
+      puts Messages.t("cli.check.credentials_ok", provider: name)
+    end
     store = Bezel::Store.new(state_dir)
     if store.exists?
       store.verify

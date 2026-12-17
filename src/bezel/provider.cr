@@ -42,6 +42,16 @@ module Bezel
       end
     end
 
+    # Vérifie, sans appeler aucune API, que le coffre contient les
+    # identifiants des fournisseurs dont les certificats ont besoin. Rend les
+    # noms des fournisseurs vérifiés.
+    def self.check_credentials(config : Config, vault : Vault) : Array(String)
+      solvers = config.certificates.compact_map(&.solver.as?(Config::Dns)).uniq!(&.name)
+      names = solvers.map(&.provider).uniq!.sort!
+      names.each { |name| build(name, vault).check_credentials }
+      names
+    end
+
     private def self.unknown(path : String, name : String) : ProviderError
       ProviderError.new("provider.unknown", path: path, provider: name, known: names.join(", ").presence || "-")
     end

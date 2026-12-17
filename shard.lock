@@ -8,6 +8,10 @@ shards:
     git: https://github.com/crystal-ameba/ameba.git
     version: 1.7.0
 
+  api-ovh:
+    git: https://github.com/aloli-crystal/api-ovh.git
+    version: 0.7.6+git.commit.a4ea8226de17c4b63c8b0644d8280240709490b9
+
   toml:
     git: https://github.com/aloli-crystal/toml.git
     version: 0.1.7+git.commit.3cd645c67b83ce5b055bb0ae041d68fc354c7281

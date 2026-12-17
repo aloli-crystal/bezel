@@ -257,6 +257,7 @@ module Bezel
         @journal.info("preview.issue", name: name, reason: reason(situation))
         describe_request(certificate)
         check_aliases(certificate)
+        check_credentials(certificate)
         return check_commands(certificate)
       end
       if situation.undeployed?
@@ -267,6 +268,13 @@ module Bezel
       end
       unchanged(situation)
       Outcome::Unchanged
+    end
+
+    # Signale dès la simulation un identifiant absent du coffre. Aucune API
+    # n'est appelée.
+    private def check_credentials(certificate : Config::Certificate) : Nil
+      solver = certificate.solver
+      Provider.build(solver.provider, @vault).check_credentials if solver.is_a?(Config::Dns)
     end
 
     # Signale dès la simulation les programmes que Bezel refusera de lancer.

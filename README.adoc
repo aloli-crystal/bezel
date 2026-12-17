@@ -9,9 +9,11 @@ WARNING: Bezel is young. It has only been tried against https://github.com/letse
 
 == Status
 
-Bezel obtains, renews and deploys certificates, through HTTP-01 (webroot and standalone) or DNS-01 (your scripts, wildcard certificates included).
+Bezel obtains, renews and deploys certificates, through HTTP-01 (webroot and standalone) or DNS-01 (your scripts or a built-in provider, wildcard certificates included).
 
-What is planned: built-in DNS providers (OVH, Gandi, Hetzner), revocation, ACME Renewal Information (ARI).
+Built-in DNS providers: OVHcloud.
+
+What is planned: Gandi and Hetzner DNS providers, revocation, ACME Renewal Information (ARI).
 
 FreeBSD is the target platform.
 The code stays compatible with Linux and macOS.
@@ -127,7 +129,7 @@ SHELL=/bin/sh
 |===
 
 `issue`, `renew` and `register` are only a *dry run* without `--apply` (`-a`).
-A dry run writes nothing, does not contact the authority and runs no command; it only checks the CNAME of DNS aliases.
+A dry run writes nothing, contacts neither the authority nor the API of a DNS provider, and runs no command; it only checks the CNAME of DNS aliases, and that the vault holds the credentials of the built-in DNS providers.
 
 [cols="1,4",options="header"]
 |===
@@ -190,6 +192,56 @@ age -a -r SERVER_PUBLIC_KEY -r YOUR_PUBLIC_KEY -o credentials.toml.age credentia
 ----
 
 `age` refuses to mix classic keys (`age1…`) and post-quantum keys (`age1pq1…`) in the same file: both keys must be of the same kind.
+
+=== Built-in DNS providers
+
+A solver of type `dns` publishes the DNS-01 proof through the API of your DNS host, without a script.
+`bezel providers` lists the providers and the variables they expect in the vault.
+`bezel check`, like a dry run, checks that the vault holds these variables, without calling the API.
+
+`zones` lists the zones Bezel may change at this provider.
+Give the token the narrowest rights the API allows.
+If it cannot limit a token to one zone, prefer a <<_dns_alias,DNS alias>> to a zone kept for validations.
+
+Bezel adds its TXT value without touching the others, and removes only its own: a wildcard and its domain, which need two values on the same name, are handled together.
+Every request uses HTTPS, with the certificate verified, and connection and read timeouts.
+
+==== OVHcloud
+
+[source,toml]
+----
+[solvers.ovh]
+type = "dns"
+provider = "ovh"
+zones = ["example.net"]
+propagation_seconds = 60
+----
+
+In the vault, under the names Beryl uses:
+
+[source,toml]
+----
+[ovh]
+OVH_APPLICATION_KEY = "…"
+OVH_APPLICATION_SECRET = "…"
+OVH_CONSUMER_KEY = "…"
+# Optional: eu (default), ca, us, kimsufi_eu, kimsufi_ca, soyoustart_eu, soyoustart_ca.
+OVH_ENDPOINT = "eu"
+----
+
+Create the application and its consumer key at https://eu.api.ovh.com/createToken/ (or at the endpoint of your account), with only these access rules, for each zone:
+
+[source]
+----
+GET    /domain/zone/example.net/record*
+POST   /domain/zone/example.net/record
+DELETE /domain/zone/example.net/record/*
+POST   /domain/zone/example.net/refresh
+----
+
+Bezel creates one record per value, deletes only the records that hold its own, then publishes the zone (`refresh`).
+It never changes an existing record: no `PUT` rule is needed.
+The key created by `beryl init ovh` works too, but its rights are much wider.
 
 === DNS scripts
 

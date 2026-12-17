@@ -8,6 +8,22 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.11 — 2026-12-18
+
+Work package L9a: built-in OVHcloud DNS provider.
+
+=== Added
+
+* Provider `ovh` (shard `api-ovh`): a TXT value is a record, created then
+  deleted on its own, and the zone is published after each write.
+  Credentials under the names Beryl uses: `OVH_APPLICATION_KEY`,
+  `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`, `OVH_ENDPOINT`.
+* Requests of the built-in providers use HTTPS only, with connection and
+  read timeouts, and a bounded response size.
+* `bezel check` and dry runs report a provider credential missing from the
+  vault, without calling the API.
+* Minimal rights of the OVH consumer key in the README.
+
 == v0.1.10 — 2026-12-17
 
 Fixes after the review of work packages L6b, L7 and L8.

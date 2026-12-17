@@ -43,6 +43,9 @@ end
 
 Le shard de l'API s'ajoute dans `shard.yml`.
 
+Les requêtes passent par `Bezel::Provider::Http.exec` (fichier `http.cr`) : HTTPS seulement, certificat vérifié, délais de connexion et de lecture, réponse de taille bornée.
+Si le transport par défaut du shard n'a pas ces garanties, donnez au client un transport qui enveloppe `Http.exec`, comme le fait `ovh.cr`.
+
 == Les macros
 
 [cols="1,3",options="header"]
@@ -116,3 +119,4 @@ bin/bezel providers
 
 Votre fournisseur apparaît avec les variables qu'il attend.
 Documentez les droits minimaux du jeton : limité à la zone et à la gestion des enregistrements quand l'API le permet.
+`bezel check` vérifie que le coffre contient les identifiants des fournisseurs utilisés, sans appeler l'API ; redéfinissez `check_credentials` pour y ajouter un contrôle propre au fournisseur (`ovh.cr` y vérifie le point d'entrée).

@@ -77,6 +77,7 @@ authority:
 cli:
   about: "%{name} : %{message}"
   check:
+    credentials_ok: "%{provider} : identifiants présents dans le coffre"
     no_store: "%{path} : aucun état enregistré pour l'instant"
     ok:
       one: "%{path} : configuration valide, %{count} certificat"
@@ -272,6 +273,14 @@ preview:
   terms: "    attention : accept_terms n'est pas à true dans le compte « %{account} », l'autorité refusera sans doute"
 provider:
   api_error: "%{provider} : erreur de l'API (%{detail})"
+  not_https: "Adresse refusée pour une API de fournisseur DNS : HTTPS est exigé (%{host})"
+  ovh:
+    application_key: "Clé d'application OVH (Application Key)"
+    application_secret: "Secret de l'application OVH (Application Secret)"
+    consumer_key: "Clé consommateur OVH, limitée aux règles GET, POST et DELETE sur /domain/zone/<zone>/record* et POST sur /domain/zone/<zone>/refresh"
+    endpoint: "Point d'entrée de l'API OVH : %{known}"
+    unknown_endpoint: "OVH_ENDPOINT : point d'entrée inconnu « %{endpoint} » (connus : %{known})"
+  response_too_large: "Réponse de l'API d'un fournisseur DNS trop longue (plus de %{size} octets)"
   unknown: "%{path} : fournisseur DNS inconnu « %{provider} » (connus : %{known})"
   without_dns: "%{provider} : ce fournisseur ne gère pas le DNS"
 reason:

@@ -10,9 +10,11 @@ WARNING: Bezel est jeune. Il n'a été essayé que face à https://github.com/le
 
 == État
 
-Bezel obtient, renouvelle et déploie des certificats, par HTTP-01 (webroot et standalone) ou DNS-01 (vos scripts, certificats wildcard compris).
+Bezel obtient, renouvelle et déploie des certificats, par HTTP-01 (webroot et standalone) ou DNS-01 (vos scripts ou un fournisseur intégré, certificats wildcard compris).
 
-Ce qui est prévu : fournisseurs DNS intégrés (OVH, Gandi, Hetzner), révocation, ACME Renewal Information (ARI).
+Fournisseurs DNS intégrés : OVHcloud.
+
+Ce qui est prévu : fournisseurs DNS Gandi et Hetzner, révocation, ACME Renewal Information (ARI).
 
 FreeBSD est la plateforme cible.
 Le code reste compatible avec Linux et macOS.
@@ -128,7 +130,7 @@ SHELL=/bin/sh
 |===
 
 `issue`, `renew` et `register` ne font que *simuler* sans `--apply` (`-a`).
-La simulation n'écrit rien, ne contacte pas l'autorité et ne lance aucune commande ; elle vérifie seulement les CNAME des alias DNS.
+La simulation n'écrit rien, ne contacte ni l'autorité ni l'API d'un fournisseur DNS et ne lance aucune commande ; elle vérifie seulement les CNAME des alias DNS, et que le coffre contient les identifiants des fournisseurs DNS intégrés.
 
 [cols="1,4",options="header"]
 |===
@@ -191,6 +193,56 @@ age -a -r CLE_PUBLIQUE_DU_SERVEUR -r VOTRE_CLE_PUBLIQUE -o credentials.toml.age 
 ----
 
 `age` refuse de mélanger des clés classiques (`age1…`) et post-quantiques (`age1pq1…`) dans un même fichier : les deux clés doivent être du même type.
+
+=== Fournisseurs DNS intégrés
+
+Un solveur de type `dns` publie la preuve DNS-01 par l'API de votre hébergeur DNS, sans script.
+`bezel providers` liste les fournisseurs et les variables qu'ils attendent dans le coffre.
+`bezel check`, comme la simulation, vérifie que le coffre contient ces variables, sans appeler l'API.
+
+`zones` liste les zones que Bezel peut modifier chez ce fournisseur.
+Donnez au jeton les droits les plus étroits que l'API permet.
+Si elle ne sait pas limiter un jeton à une zone, préférez un <<_alias_dns,alias DNS>> vers une zone réservée aux validations.
+
+Bezel ajoute sa valeur TXT sans toucher aux autres, et ne retire que la sienne : un wildcard et son domaine, qui demandent deux valeurs sur le même nom, sont traités ensemble.
+Chaque requête est en HTTPS, certificat vérifié, avec des délais de connexion et de lecture.
+
+==== OVHcloud
+
+[source,toml]
+----
+[solvers.ovh]
+type = "dns"
+provider = "ovh"
+zones = ["example.net"]
+propagation_seconds = 60
+----
+
+Dans le coffre, sous les noms de Beryl :
+
+[source,toml]
+----
+[ovh]
+OVH_APPLICATION_KEY = "…"
+OVH_APPLICATION_SECRET = "…"
+OVH_CONSUMER_KEY = "…"
+# Facultatif : eu (défaut), ca, us, kimsufi_eu, kimsufi_ca, soyoustart_eu, soyoustart_ca.
+OVH_ENDPOINT = "eu"
+----
+
+Créez l'application et sa clé consommateur sur https://eu.api.ovh.com/createToken/ (ou sur le point d'entrée de votre compte), avec ces seules règles d'accès, pour chaque zone :
+
+[source]
+----
+GET    /domain/zone/example.net/record*
+POST   /domain/zone/example.net/record
+DELETE /domain/zone/example.net/record/*
+POST   /domain/zone/example.net/refresh
+----
+
+Bezel crée un enregistrement par valeur, supprime les seuls enregistrements qui portent la sienne, puis publie la zone (`refresh`).
+Il ne modifie jamais un enregistrement existant : aucune règle `PUT` n'est nécessaire.
+La clé générée par `beryl init ovh` convient aussi, mais ses droits sont bien plus larges.
 
 === Scripts DNS
 
