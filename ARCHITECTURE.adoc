@@ -10,7 +10,7 @@ Il est court à ce stade et se complète lot par lot.
 
 == État actuel
 
-Le socle, les messages, la configuration, le stockage, le coffre, les solveurs HTTP-01 et le socle des fournisseurs DNS existent :
+Le socle, les messages, la configuration, le stockage, le coffre, les solveurs et le socle des fournisseurs DNS existent :
 
 [source]
 ----
@@ -24,9 +24,11 @@ src/bezel/provider.cr registre des fournisseurs DNS
 src/bezel/provider/   base, capacité Dns, puis un fichier par fournisseur
 src/bezel/runner.cr   exécution des programmes externes
 src/bezel/solver.cr   classe abstraite des solveurs, cycle de vie d'une émission
+src/bezel/solvers.cr  choix du solveur d'un certificat
 src/bezel/solvers/    un fichier par solveur
 src/bezel/store.cr    arborescence d'état, verrou, remplacement des certificats
 src/bezel/store/      accès aux fichiers, descriptions en JSON
+examples/dns-hook.sh  exemple de script pour un solveur dns-hook
 examples/bezel.toml   exemple de configuration, embarqué pour `bezel sample`
 src/bezel/locales/    un fichier YAML par langue, embarqué à la compilation
 src/bezel/teardown.cr actions exécutées quoi qu'il arrive, signaux compris
@@ -140,6 +142,16 @@ Un échec de `stop_command` n'arrête pas l'émission si le port est libre, car 
 Un domaine et son wildcard demandent deux valeurs sur le même nom : `cleanup` retire une valeur, jamais tout le rrset.
 Seules les zones de la configuration sont modifiées, et la plus précise est choisie.
 Les identifiants sont lus avant la première écriture.
+La valeur du TXT n'est calculée que par `Dns01.txt_value`.
+
+*Scripts DNS.*
+Le script reçoit `BEZEL_ACTION`, `BEZEL_DOMAIN`, `BEZEL_RECORD_NAME` et `BEZEL_RECORD_VALUE`, et deux arguments ajoutés à la commande : le nom de l'enregistrement, puis sa valeur.
+Seules les variables du coffre nommées par `credentials` s'y ajoutent.
+Il a dix minutes ; un échec donne son code de sortie, jamais ses sorties.
+
+*Alias DNS.*
+Les deux solveurs DNS écrivent sous le domaine visé par l'alias, s'il y en a un.
+Le contrôle du CNAME et la validation de bout en bout relèvent du lot L8b.
 
 == Fournisseurs DNS
 
@@ -169,7 +181,6 @@ Le protocole ACME et la cryptographie relèvent de la bibliothèque `acme`, dans
 |===
 | Module | Rôle prévu | Lot
 
-| `Bezel::Solvers` | Solveur DNS-01 par scripts | L8
 | `Bezel::Provider` | Fournisseurs OVH, Gandi et Hetzner | L9
 | `Bezel::Renewal` | Seuil, décalage aléatoire, hook de déploiement | L10
 | `Bezel::CLI` | Sous-commandes | L10

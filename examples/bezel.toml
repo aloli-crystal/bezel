@@ -79,8 +79,10 @@ accept_terms = false
 #zones = ["example.net", "validation.example.org"]
 #propagation_seconds = 60
 
-# dns-hook : vos propres scripts. credentials nomme les variables du coffre
-# à leur transmettre dans l'environnement.
+# dns-hook : vos propres scripts (modèle : examples/dns-hook.sh). Ils
+# reçoivent BEZEL_ACTION (present ou cleanup), BEZEL_DOMAIN,
+# BEZEL_RECORD_NAME et BEZEL_RECORD_VALUE. credentials nomme les variables
+# du coffre à leur transmettre aussi dans l'environnement.
 #[solvers.script]
 #type = "dns-hook"
 #present_command = ["/usr/local/libexec/bezel/dns", "present"]

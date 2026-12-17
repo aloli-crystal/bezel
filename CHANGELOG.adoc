@@ -8,6 +8,20 @@ https://keepachangelog.com/1.1.0/[Keep a Changelog] and
 versioning follows https://semver.org/[SemVer]
 (3-digit for creations, 4-digit for ports of Ruby gems).
 
+== v0.1.7 — 2026-12-17
+
+Work package L8: DNS-01 through scripts, wildcard certificates.
+
+=== Added
+
+* `Bezel::Solvers::DnsHook`: DNS-01 response through your scripts.
+  Parameters are given in `BEZEL_…` variables and in two arguments, vault
+  credentials in the environment, and only those the configuration names.
+* A wildcard and its domain have two values on the same name: each
+  cleanup removes only its own.
+* `examples/dns-hook.sh`: example script using `nsupdate`.
+* `Bezel::Solvers.build`: solver of a certificate from the configuration.
+
 == v0.1.6 — 2026-12-17
 
 Work package L8c: DNS providers.

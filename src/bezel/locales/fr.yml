@@ -133,6 +133,7 @@ provider:
   without_dns: "%{provider} : ce fournisseur ne gère pas le DNS"
 solver:
   cleanup_failed: "Le nettoyage d'une preuve a échoué (%{reason})"
+  hook_failed: "Le script DNS %{program} (%{action}) a échoué pour « %{domain} » (%{status}). Sa sortie n'est pas affichée, car elle peut contenir un secret : lancez-le à la main pour la voir."
   invalid_domain: "Nom de domaine invalide dans un défi : « %{domain} »"
   invalid_token: "L'autorité a envoyé un jeton de défi invalide"
   outside_zones: "« %{domain} » n'est dans aucune des zones du solveur « %{solver} »"

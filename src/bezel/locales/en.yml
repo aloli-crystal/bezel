@@ -129,6 +129,7 @@ provider:
   without_dns: "%{provider}: this provider does not manage DNS"
 solver:
   cleanup_failed: "Cleaning up a challenge response failed (%{reason})"
+  hook_failed: "The DNS script %{program} (%{action}) failed for \"%{domain}\" (%{status}). Its output is not shown, because it may contain a secret: run it by hand to see it."
   invalid_domain: "Invalid domain name in a challenge: \"%{domain}\""
   invalid_token: "The authority sent an invalid challenge token"
   outside_zones: "\"%{domain}\" is in none of the zones of solver \"%{solver}\""

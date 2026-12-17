@@ -25,6 +25,7 @@ This document will be completed as each part is implemented, and by the hardenin
 == External programs and challenge files
 
 * External programs are started without a shell, from absolute paths, with a rebuilt environment and a time limit. Their output is never shown or logged.
+* A DNS script receives its credentials in its environment, never in arguments, and only those named in the configuration. The environment of a process can be read by root and by the same user.
 * In webroot mode, Bezel follows no symbolic link below the web root, and removes only the file it created.
 * In standalone mode, Bezel answers only for the expected token.
 

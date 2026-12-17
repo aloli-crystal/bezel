@@ -10,7 +10,7 @@ WARNING: Bezel est en construction et ne sait pas encore émettre de certificat.
 
 == État
 
-Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, le coffre des identifiants, les solveurs HTTP-01 (webroot et standalone) et le socle des fournisseurs DNS, que la ligne de commande n'utilise pas encore.
+Seul le socle existe aujourd'hui : le squelette du projet, l'intégration continue, les messages en français et en anglais, la configuration TOML, le stockage des clés et des certificats, le coffre des identifiants, les solveurs HTTP-01 (webroot et standalone) et DNS-01 (scripts) et le socle des fournisseurs DNS, que la ligne de commande n'utilise pas encore.
 La commande `bezel` sait afficher un exemple de configuration, vérifier la vôtre et lister les fournisseurs DNS.
 
 Ce qui est prévu, dans l'ordre :
@@ -88,6 +88,11 @@ age -a -r CLE_PUBLIQUE_DU_SERVEUR -r VOTRE_CLE_PUBLIQUE -o credentials.toml.age 
 ----
 
 `age` refuse de mélanger des clés classiques (`age1…`) et post-quantiques (`age1pq1…`) dans un même fichier : les deux clés doivent être du même type.
+
+=== Scripts DNS
+
+Un solveur de type `dns-hook` publie la preuve DNS-01 avec vos scripts, pour les certificats wildcard ou une API que Bezel ne connaît pas.
+link:examples/dns-hook.sh[`examples/dns-hook.sh`] est un exemple pour `nsupdate`, et décrit ce qu'un script reçoit et doit respecter.
 
 === État
 

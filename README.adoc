@@ -9,7 +9,7 @@ WARNING: Bezel is under construction and cannot issue certificates yet.
 
 == Status
 
-What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, the credential vault, the HTTP-01 solvers (webroot and standalone) and the groundwork for DNS providers, which the command line does not use yet.
+What exists today is the groundwork: the project skeleton, continuous integration, messages in French and English, the TOML configuration, the storage of keys and certificates, the credential vault, the HTTP-01 (webroot and standalone) and DNS-01 (script) solvers, and the groundwork for DNS providers, which the command line does not use yet.
 The `bezel` command can print a configuration example, check your configuration and list the DNS providers.
 
 What is planned, in order:
@@ -87,6 +87,11 @@ age -a -r SERVER_PUBLIC_KEY -r YOUR_PUBLIC_KEY -o credentials.toml.age credentia
 ----
 
 `age` refuses to mix classic keys (`age1…`) and post-quantum keys (`age1pq1…`) in the same file: both keys must be of the same kind.
+
+=== DNS scripts
+
+A solver of type `dns-hook` publishes the DNS-01 response with your own scripts, for wildcard certificates or an API that Bezel does not know.
+link:examples/dns-hook.sh[`examples/dns-hook.sh`] is an example for `nsupdate`, and describes, in French, what a script receives and must do.
 
 === State
 
